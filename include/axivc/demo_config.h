@@ -1,0 +1,23 @@
+#pragma once
+
+#include <uapi/axivc_region.h>
+
+#ifndef AXIVC_DEMO_PUBLISHER_VM_ID
+# define AXIVC_DEMO_PUBLISHER_VM_ID 1ULL
+#endif
+
+#ifndef AXIVC_DEMO_CHANNEL_KEY
+# define AXIVC_DEMO_CHANNEL_KEY 0x100ULL
+#endif
+
+#ifndef AXIVC_DEMO_CHANNEL_SIZE
+# define AXIVC_DEMO_CHANNEL_SIZE (64 * 1024ULL)
+#endif
+
+#ifndef AXIVC_DEMO_TIMEOUT_MS
+# define AXIVC_DEMO_TIMEOUT_MS 1000
+#endif
+
+#ifndef AXIVC_DEMO_MESSAGE_COUNT
+# define AXIVC_DEMO_MESSAGE_COUNT 5
+#endif
