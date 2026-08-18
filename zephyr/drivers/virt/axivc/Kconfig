@@ -1,0 +1,22 @@
+config AXIVC
+	bool "AxVisor inter-VM communication"
+	depends on ARM || ARM64 || RISCV || X86
+	help
+	  Enable the AXIVC Zephyr glue layer. Board or SoC code must provide
+	  platform hooks for AxVisor hypercalls, GPA mapping, peer notification,
+	  and cache maintenance.
+
+config AXIVC_FALLBACK_POLL_MS
+	int "AXIVC fallback polling interval in milliseconds"
+	depends on AXIVC
+	default 1
+	help
+	  Delay used by the generic AXIVC wait loop when no platform IRQ wakeup
+	  hook is available.
+
+config AXIVC_MAX_CHANNELS
+	int "Maximum AXIVC channels"
+	depends on AXIVC
+	default 4
+	help
+	  Number of AXIVC channel handles reserved by the generic Zephyr glue.

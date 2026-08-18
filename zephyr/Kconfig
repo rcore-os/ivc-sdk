@@ -1,0 +1,5 @@
+menu "AXIVC SDK"
+
+rsource "drivers/virt/axivc/Kconfig"
+
+endmenu

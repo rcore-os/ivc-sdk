@@ -1,0 +1,10 @@
+sample:
+  name: AXIVC pingpong
+tests:
+  sample.axivc.pingpong:
+    tags: axivc
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "AXIVC Zephyr pingpong done"

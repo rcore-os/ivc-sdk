@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)
+ROOT_DIR=$(cd "${SCRIPT_DIR}/.." && pwd -P)
+
+BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
+DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
+STAGE_DIR="${STAGE_DIR:-${DIST_DIR}/rootfs}"
+ZEPHYR_BUILD_ROOT="${ZEPHYR_BUILD_ROOT:-${BUILD_DIR}/zephyr}"
+STAGE_ELF_ARCH="${STAGE_ELF_ARCH:-ARM aarch64}"
+STAGE_SKIP_ARCH_CHECK="${STAGE_SKIP_ARCH_CHECK:-0}"
+
+info()
+{
+	printf '[INFO] %s\n' "$*"
+}
+
+die()
+{
+	printf '[ERROR] %s\n' "$*" >&2
+	exit 1
+}
+
+need_file()
+{
+	local path="$1"
+
+	[[ -f "${path}" ]] || die "Required artifact is missing: ${path}"
+}
+
+check_elf_arch()
+{
+	local path="$1"
+	local desc
+
+	if [[ "${STAGE_SKIP_ARCH_CHECK}" == "1" ]]; then
+		return 0
+	fi
+
+	desc=$(file -b "${path}")
+	if [[ "${desc}" != *"${STAGE_ELF_ARCH}"* ]]; then
+		die "Unexpected ELF architecture for ${path}: ${desc}; expected ${STAGE_ELF_ARCH}"
+	fi
+}
+
+safe_reset_stage()
+{
+	[[ -n "${STAGE_DIR}" ]] || die "STAGE_DIR is empty"
+	[[ "${STAGE_DIR}" != "/" ]] || die "Refusing to stage into /"
+
+	rm -rf -- "${STAGE_DIR}"
+	mkdir -p "${STAGE_DIR}"
+}
+
+install_if_present()
+{
+	local src="$1"
+	local dst="$2"
+	local mode="$3"
+
+	if [[ -f "${src}" ]]; then
+		install -D -m "${mode}" "${src}" "${dst}"
+	fi
+}
+
+stage_linux_user()
+{
+	local bin
+
+	need_file "${BUILD_DIR}/examples/axivc-pub"
+	need_file "${BUILD_DIR}/examples/axivc-sub"
+	need_file "${BUILD_DIR}/examples/axivc-pingpong"
+	need_file "${BUILD_DIR}/libaxivc.so"
+
+	for bin in axivc-pub axivc-sub axivc-pingpong; do
+		check_elf_arch "${BUILD_DIR}/examples/${bin}"
+		install -D -m 0755 \
+			"${BUILD_DIR}/examples/${bin}" \
+			"${STAGE_DIR}/usr/bin/${bin}"
+	done
+
+	check_elf_arch "${BUILD_DIR}/libaxivc.so"
+	install -D -m 0755 "${BUILD_DIR}/libaxivc.so" "${STAGE_DIR}/usr/lib/libaxivc.so"
+}
+
+stage_driver()
+{
+	need_file "${ROOT_DIR}/driver/axvisor.ko"
+	check_elf_arch "${ROOT_DIR}/driver/axvisor.ko"
+
+	install -D -m 0644 \
+		"${ROOT_DIR}/driver/axvisor.ko" \
+		"${STAGE_DIR}/root/ivc-sdk/axvisor.ko"
+}
+
+stage_zephyr_sample()
+{
+	local sample="$1"
+	local src_dir="${ZEPHYR_BUILD_ROOT}/${sample}/zephyr"
+	local dst_dir="${STAGE_DIR}/opt/ivc-sdk/zephyr/${sample}"
+
+	need_file "${src_dir}/zephyr.elf"
+	check_elf_arch "${src_dir}/zephyr.elf"
+
+	install -D -m 0644 "${src_dir}/zephyr.elf" "${dst_dir}/zephyr.elf"
+	install_if_present "${src_dir}/zephyr.bin" "${dst_dir}/zephyr.bin" 0644
+	install_if_present "${src_dir}/zephyr.map" "${dst_dir}/zephyr.map" 0644
+	install_if_present "${src_dir}/.config" "${dst_dir}/zephyr.config" 0644
+}
+
+stage_test_readme()
+{
+	install -D -m 0644 /dev/stdin "${STAGE_DIR}/root/ivc-sdk/README-test.txt" <<'EOF'
+AXIVC manual QEMU test files
+
+Linux commands:
+  insmod /root/ivc-sdk/axvisor.ko
+  axivc-pub
+  axivc-sub
+  axivc-pingpong
+
+Zephyr images are staged under:
+  /opt/ivc-sdk/zephyr/publisher
+  /opt/ivc-sdk/zephyr/subscriber
+  /opt/ivc-sdk/zephyr/pingpong
+EOF
+}
+
+main()
+{
+	info "Staging AXIVC rootfs files into ${STAGE_DIR}"
+	safe_reset_stage
+	stage_linux_user
+	stage_driver
+	stage_zephyr_sample publisher
+	stage_zephyr_sample subscriber
+	stage_zephyr_sample pingpong
+	stage_test_readme
+	info "Rootfs staging tree is ready: ${STAGE_DIR}"
+}
+
+main "$@"

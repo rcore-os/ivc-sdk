@@ -9,11 +9,14 @@ CROSS 			?= aarch64-linux-musl-
 CCOMP 			?= $(CROSS)gcc
 CAR 			?= $(CROSS)ar
 KERNEL_CROSS_COMPILE ?= aarch64-linux-gnu-
+KDIR 			?=
 
 # Input, output, and kernel dependency directories
 MAKEFILE_DIR 	:= $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
 BUILD_DIR 		?= $(MAKEFILE_DIR)build
+DIST_DIR 		?= $(MAKEFILE_DIR)dist
+STAGE_DIR 		?= $(DIST_DIR)/rootfs
 INCLUDE_DIR 	:= $(MAKEFILE_DIR)include
 PREFIX 			?= /usr/local
 LIBDIR 			?= $(PREFIX)/lib
@@ -25,6 +28,8 @@ SRC_DIR 		:= $(MAKEFILE_DIR)src
 EXAMPLE_SRC_DIR := $(MAKEFILE_DIR)examples
 TEST_SRC_DIR 	:= $(MAKEFILE_DIR)tests
 DRIVER_DIR 		:= $(MAKEFILE_DIR)driver
+ZEPHYR_SAMPLE 	?= all
+ZEPHYR_BUILD_ROOT ?= $(BUILD_DIR)/zephyr
 
 # Source files and outputs
 LIB_SRC 		:= $(wildcard $(SRC_DIR)/*.c)
@@ -39,6 +44,11 @@ EXAMPLE_BIN 	:= $(BUILD_DIR)/examples/axivc-pub \
 
 LAYOUT_TEST_SRC := $(TEST_SRC_DIR)/axivc_region_layout_test.c
 LAYOUT_TEST_BIN := $(BUILD_DIR)/tests/axivc_region_layout_test
+ZEPHYR_STUB_DIR := $(TEST_SRC_DIR)/zephyr_host_stubs
+ZEPHYR_CFLAGS 	:= -I$(ZEPHYR_STUB_DIR) -I$(MAKEFILE_DIR)zephyr/include \
+				   -I$(INCLUDE_DIR) -Wall -Wextra -std=c11 \
+				   -DCONFIG_AXIVC_FALLBACK_POLL_MS=1 \
+				   -DCONFIG_AXIVC_MAX_CHANNELS=4
 
 
 # Compiler flags
@@ -48,15 +58,38 @@ EXAMPLE_CFLAGS 	?= $(CFLAGS) -Wall -Wextra -Os -s -Wl,--gc-sections -static
 HOSTCC 			?= cc
 HOST_CFLAGS 	?= -I$(INCLUDE_DIR) -Wall -Wextra -std=c11
 
-.PHONY: all lib ulib examples demo driver driver-clean install uninstall check-uapi output_dir clean rebuild
+.PHONY: all lib ulib examples demo linux-artifacts artifacts stage-rootfs clean-linux clean-dist driver driver-clean zephyr-samples zephyr-publisher zephyr-subscriber zephyr-pingpong install uninstall check check-uapi check-zephyr-glue output_dir clean rebuild
 all: lib examples
 
 lib ulib: output_dir $(LIB_STATIC) $(LIB_SHARED) $(PKG_CONFIG_FILE)
 examples demo: output_dir $(EXAMPLE_BIN)
+linux-artifacts:
+	$(MAKE) clean-linux
+	$(MAKE) all
+	$(MAKE) driver
+artifacts: linux-artifacts zephyr-samples
+stage-rootfs:
+	$(MAKEFILE_DIR)scripts/stage-rootfs.sh
+clean-linux:
+	rm -rf $(BUILD_DIR)/src
+	rm -rf $(BUILD_DIR)/examples
+	rm -f $(LIB_STATIC) $(LIB_SHARED) $(PKG_CONFIG_FILE)
+clean-dist:
+	rm -rf $(DIST_DIR)
 driver:
-	$(MAKE) -C $(DRIVER_DIR) CROSS_COMPILE=$(KERNEL_CROSS_COMPILE) ARCH=$(ARCH)
+	@test -n "$(KDIR)" || { echo "KDIR=/path/to/target/linux/build is required for axvisor.ko" >&2; exit 1; }
+	$(MAKE) -C $(DRIVER_DIR) CROSS_COMPILE=$(KERNEL_CROSS_COMPILE) ARCH=$(ARCH) KDIR=$(KDIR)
 driver-clean:
-	$(MAKE) -C $(DRIVER_DIR) CROSS_COMPILE=$(KERNEL_CROSS_COMPILE) ARCH=$(ARCH) clean
+	@test -n "$(KDIR)" || { echo "KDIR=/path/to/target/linux/build is required for driver-clean" >&2; exit 1; }
+	$(MAKE) -C $(DRIVER_DIR) CROSS_COMPILE=$(KERNEL_CROSS_COMPILE) ARCH=$(ARCH) KDIR=$(KDIR) clean
+zephyr-samples:
+	ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh $(ZEPHYR_SAMPLE)
+zephyr-publisher:
+	ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh publisher
+zephyr-subscriber:
+	ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh subscriber
+zephyr-pingpong:
+	ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh pingpong
 install: lib
 	$(INSTALL) -d $(DESTDIR)$(LIBDIR)
 	$(INSTALL) -d $(DESTDIR)$(INCLUDEDIR)
@@ -72,8 +105,15 @@ uninstall:
 	rm -f $(DESTDIR)$(PKGCONFIGDIR)/$(LIB_NAME).pc
 	rm -rf $(DESTDIR)$(INCLUDEDIR)/axivc
 	rm -rf $(DESTDIR)$(INCLUDEDIR)/uapi
+check: check-uapi check-zephyr-glue
 check-uapi: output_dir $(LAYOUT_TEST_BIN)
 	$(LAYOUT_TEST_BIN)
+check-zephyr-glue:
+	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/drivers/virt/axivc/axivc_zephyr.c
+	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/drivers/virt/axivc/axivc_platform_stub.c
+	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/samples/axivc/publisher/src/main.c
+	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/samples/axivc/subscriber/src/main.c
+	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/samples/axivc/pingpong/src/main.c
 
 $(LIB_STATIC): $(LIB_OBJ)
 	$(CAR) rcs $@ $^

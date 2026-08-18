@@ -1,0 +1,10 @@
+sample:
+  name: AXIVC publisher
+tests:
+  sample.axivc.publisher:
+    tags: axivc
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "AXIVC Zephyr publisher done"

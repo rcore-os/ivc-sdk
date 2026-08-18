@@ -1,4 +1,6 @@
 /build/
+/.deps/
+/dist/
 /target/
 /.vscode/
 

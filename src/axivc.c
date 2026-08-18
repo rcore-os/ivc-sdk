@@ -8,20 +8,23 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <time.h>
 #include <unistd.h>
-#include <sys/ioctl.h>
 
-enum axivc_channel_role {
+enum axivc_channel_role
+{
 	AXIVC_CHANNEL_PUBLISHER = 1,
 	AXIVC_CHANNEL_SUBSCRIBER = 2,
 };
 
-struct axivc_channel {
+struct axivc_channel
+{
 	enum axivc_channel_role role;
 	int manager_fd;
 	int channel_fd;
-	union {
+	union
+	{
 		ivc_publish_arg_t publish;
 		ivc_subscribe_arg_t subscribe;
 	} arg;
@@ -51,10 +54,7 @@ static int axivc_should_retry(long long start_ms, int timeout_ms)
 	return axivc_now_ms() - start_ms < timeout_ms;
 }
 
-static int axivc_open_manager(void)
-{
-	return open(IVC_DEV_PATH, O_RDWR);
-}
+static int axivc_open_manager(void) { return open(IVC_DEV_PATH, O_RDWR); }
 
 static void axivc_free_channel(axivc_channel_t *channel)
 {
@@ -82,7 +82,8 @@ axivc_channel_t *axivc_publish(uint64_t key, size_t channel_size)
 	channel->manager_fd = axivc_open_manager();
 	if (channel->manager_fd < 0)
 		goto fail;
-	if (ioctl(channel->manager_fd, IVC_PUBLISH_CHANNEL, &channel->arg.publish) < 0)
+	if (ioctl(channel->manager_fd, IVC_PUBLISH_CHANNEL, &channel->arg.publish) <
+		0)
 		goto fail;
 	channel->channel_fd = open(channel->arg.publish.device_name, O_RDWR);
 	if (channel->channel_fd < 0)
@@ -96,8 +97,8 @@ fail:
 	return NULL;
 }
 
-axivc_channel_t *axivc_subscribe(
-	uint64_t publisher_vm_id, uint64_t key, int timeout_ms)
+axivc_channel_t *
+axivc_subscribe(uint64_t publisher_vm_id, uint64_t key, int timeout_ms)
 {
 	long long start_ms = axivc_now_ms();
 	axivc_channel_t *channel = calloc(1, sizeof(*channel));
@@ -114,10 +115,11 @@ axivc_channel_t *axivc_subscribe(
 	if (channel->manager_fd < 0)
 		goto fail;
 
-	do {
+	do
+	{
 		if (ioctl(
-			    channel->manager_fd, IVC_SUBSCRIBE_CHANNEL,
-			    &channel->arg.subscribe) == 0)
+				channel->manager_fd, IVC_SUBSCRIBE_CHANNEL,
+				&channel->arg.subscribe) == 0)
 			goto subscribed;
 		usleep(1000);
 	} while (axivc_should_retry(start_ms, timeout_ms));
@@ -132,7 +134,8 @@ subscribed:
 	return channel;
 
 fail_unsubscribe:
-	ioctl(channel->manager_fd, IVC_UNSUBSCRIBE_CHANNEL, &channel->arg.subscribe);
+	ioctl(
+		channel->manager_fd, IVC_UNSUBSCRIBE_CHANNEL, &channel->arg.subscribe);
 fail:
 	axivc_free_channel(channel);
 	return NULL;
@@ -149,7 +152,8 @@ int axivc_send(
 	if (len > AXIVC_SLOT_PAYLOAD_SIZE)
 		return axivc_errno_result(EMSGSIZE);
 
-	do {
+	do
+	{
 		ret = write(channel->channel_fd, buf, len);
 		if (ret == (ssize_t)len)
 			return 0;
@@ -173,13 +177,16 @@ int axivc_recv(
 	if (!channel || channel->channel_fd < 0 || !buf || !out_len)
 		return axivc_errno_result(EINVAL);
 
-	do {
+	do
+	{
 		ret = read(channel->channel_fd, buf, cap);
-		if (ret > 0) {
+		if (ret > 0)
+		{
 			*out_len = ret;
 			return 0;
 		}
-		if (ret < 0) {
+		if (ret < 0)
+		{
 			if (errno != EAGAIN)
 				return -errno;
 		}
@@ -189,6 +196,13 @@ int axivc_recv(
 	return axivc_errno_result(ETIMEDOUT);
 }
 
+int axivc_notify(axivc_channel_t *channel)
+{
+	if (!channel || channel->channel_fd < 0)
+		return axivc_errno_result(EINVAL);
+	return 0;
+}
+
 int axivc_close(axivc_channel_t *channel)
 {
 	int ret = 0;
@@ -196,24 +210,29 @@ int axivc_close(axivc_channel_t *channel)
 	if (!channel)
 		return axivc_errno_result(EINVAL);
 
-	if (channel->channel_fd >= 0) {
+	if (channel->channel_fd >= 0)
+	{
 		if (close(channel->channel_fd) < 0)
 			ret = -errno;
 		channel->channel_fd = -1;
 	}
 
-	if (channel->manager_fd >= 0) {
-		if (channel->role == AXIVC_CHANNEL_PUBLISHER) {
+	if (channel->manager_fd >= 0)
+	{
+		if (channel->role == AXIVC_CHANNEL_PUBLISHER)
+		{
 			if (ioctl(
-				    channel->manager_fd, IVC_UNPUBLISH_CHANNEL,
-				    &channel->arg.publish) < 0 &&
-			    ret == 0)
+					channel->manager_fd, IVC_UNPUBLISH_CHANNEL,
+					&channel->arg.publish) < 0 &&
+				ret == 0)
 				ret = -errno;
-		} else {
+		}
+		else
+		{
 			if (ioctl(
-				    channel->manager_fd, IVC_UNSUBSCRIBE_CHANNEL,
-				    &channel->arg.subscribe) < 0 &&
-			    ret == 0)
+					channel->manager_fd, IVC_UNSUBSCRIBE_CHANNEL,
+					&channel->arg.subscribe) < 0 &&
+				ret == 0)
 				ret = -errno;
 		}
 		close(channel->manager_fd);
@@ -228,7 +247,8 @@ const char *axivc_strerror(int err)
 {
 	int code = err < 0 ? -err : err;
 
-	switch (code) {
+	switch (code)
+	{
 	case 0:
 		return "success";
 	case EINVAL:

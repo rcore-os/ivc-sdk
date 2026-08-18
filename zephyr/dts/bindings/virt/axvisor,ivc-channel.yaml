@@ -1,0 +1,17 @@
+description: AxVisor inter-VM communication channel
+
+compatible: "axvisor,ivc-channel"
+
+include: base.yaml
+
+properties:
+  reg:
+    required: true
+
+  interrupts:
+    required: false
+
+  axvisor,ivc-version:
+    type: int
+    required: true
+    description: AXIVC device model version exposed by AxVisor.
