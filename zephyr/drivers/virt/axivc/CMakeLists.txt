@@ -1,3 +1,4 @@
 zephyr_library()
 zephyr_library_sources(axivc_zephyr.c)
 zephyr_library_sources(axivc_platform_stub.c)
+zephyr_library_sources_ifdef(CONFIG_AXIVC_AXVISOR_HVC axivc_platform_axvisor.c)

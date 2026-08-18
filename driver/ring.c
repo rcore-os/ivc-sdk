@@ -128,6 +128,42 @@ static int axivc_check_layout(void)
 	return 0;
 }
 
+static void axivc_ring_init(struct axivc_ring *ring, u32 direction)
+{
+	memset(ring, 0, sizeof(*ring));
+	WRITE_ONCE(ring->direction, direction);
+	WRITE_ONCE(ring->capacity, AXIVC_RING_CAPACITY);
+	WRITE_ONCE(ring->slot_payload_size, AXIVC_SLOT_PAYLOAD_SIZE);
+}
+
+static void axivc_region_init(
+	void *base, size_t shm_region_size, u64 publisher_id, u64 channel_key)
+{
+	struct axivc_region *region = base;
+	struct axivc_region_header *header = &region->header;
+	u32 region_size = min_t(size_t, shm_region_size, U32_MAX);
+
+	memset(region, 0, sizeof(*region));
+	WRITE_ONCE(region->publisher_id, publisher_id);
+	WRITE_ONCE(region->key, channel_key);
+	WRITE_ONCE(header->header_size, sizeof(struct axivc_region_header));
+	WRITE_ONCE(header->region_size, region_size);
+	WRITE_ONCE(header->features, AXIVC_REGION_FEATURE_SPSC_FIXED_SLOTS);
+	WRITE_ONCE(
+		header->publisher_to_subscriber_offset,
+		offsetof(struct axivc_region, publisher_to_subscriber));
+	WRITE_ONCE(
+		header->subscriber_to_publisher_offset,
+		offsetof(struct axivc_region, subscriber_to_publisher));
+	WRITE_ONCE(header->ring_size, sizeof(struct axivc_ring));
+	axivc_ring_init(
+		axivc_publisher_to_subscriber_ring(base), AXIVC_RING_ROLE_PUBLISHER);
+	axivc_ring_init(
+		axivc_subscriber_to_publisher_ring(base), AXIVC_RING_ROLE_SUBSCRIBER);
+	smp_store_release(&header->version, AXIVC_REGION_VERSION);
+	smp_store_release(&header->magic, AXIVC_REGION_MAGIC);
+}
+
 int axivc_region_validate(
 	void *base, size_t shm_region_size, u64 publisher_id, u64 channel_key)
 {
@@ -239,8 +275,8 @@ void shm_ring_init(void *shm_base, size_t shm_region_size, uint64_t channel_key)
 		return;
 	}
 
-	if (axivc_region_validate(shm_base, shm_region_size, 0, channel_key))
-		WARNING("%s: axivc v2 publisher-side init is not implemented\n", __func__);
+	axivc_check_layout();
+	axivc_region_init(shm_base, shm_region_size, 0, channel_key);
 }
 
 ssize_t shm_ring_enqueue(void *base, const char __user *data, size_t len)

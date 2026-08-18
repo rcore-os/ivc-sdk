@@ -108,7 +108,8 @@ static int validate_region(
 	axivc_zephyr_platform_invalidate(region, sizeof(*region));
 	if (region_size < sizeof(*region))
 		return errno_result(EINVAL);
-	if (region->publisher_id != publisher_id || region->key != key)
+	if ((region->publisher_id != publisher_id && region->publisher_id != 0) ||
+		region->key != key)
 		return errno_result(EINVAL);
 	if (load_acquire_u32(&region->header.magic) != AXIVC_REGION_MAGIC)
 		return errno_result(EAGAIN);

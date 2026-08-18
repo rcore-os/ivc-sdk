@@ -20,3 +20,12 @@ config AXIVC_MAX_CHANNELS
 	default 4
 	help
 	  Number of AXIVC channel handles reserved by the generic Zephyr glue.
+
+config AXIVC_AXVISOR_HVC
+	bool "AxVisor HVC platform backend"
+	depends on AXIVC && ARM64 && MMU
+	default y
+	help
+	  Implement the AXIVC Zephyr platform hooks with AxVisor AArch64 HVC
+	  calls. The backend maps the shared-memory GPA returned by AxVisor into
+	  Zephyr kernel virtual address space and uses polling for peer events.
