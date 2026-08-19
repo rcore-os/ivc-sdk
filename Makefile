@@ -7,6 +7,7 @@ LIB_NAME 		:= axivc
 ARCH 			?= arm64
 CROSS 			?= aarch64-linux-musl-
 CCOMP 			?= $(CROSS)gcc
+CXXCOMP 		?= $(CROSS)g++
 CAR 			?= $(CROSS)ar
 KERNEL_CROSS_COMPILE ?= aarch64-linux-gnu-
 KDIR 			?=
@@ -49,13 +50,20 @@ ZEPHYR_CFLAGS 	:= -I$(ZEPHYR_STUB_DIR) -I$(MAKEFILE_DIR)zephyr/include \
 				   -I$(INCLUDE_DIR) -Wall -Wextra -std=c11 \
 				   -DCONFIG_AXIVC_FALLBACK_POLL_MS=1 \
 				   -DCONFIG_AXIVC_MAX_CHANNELS=4
+ZEPHYR_CXXFLAGS := -I$(ZEPHYR_STUB_DIR) -I$(MAKEFILE_DIR)zephyr/include \
+				   -I$(INCLUDE_DIR) -Wall -Wextra -std=c++17 \
+				   -DCONFIG_AXIVC_FALLBACK_POLL_MS=1 \
+				   -DCONFIG_AXIVC_MAX_CHANNELS=4
 
 
 # Compiler flags
 CFLAGS 			?= -I$(INCLUDE_DIR)
 LIB_CFLAGS 		?= $(CFLAGS) -Wall -Wextra -Os -s -Wl,--gc-sections -fPIC
 EXAMPLE_CFLAGS 	?= $(CFLAGS) -Wall -Wextra -Os -s -Wl,--gc-sections -static
+EXAMPLE_CXXFLAGS ?= $(CFLAGS) -Wall -Wextra -Os -s -Wl,--gc-sections -static \
+				   -fno-exceptions -fno-rtti
 HOSTCC 			?= cc
+HOSTCXX 		?= c++
 HOST_CFLAGS 	?= -I$(INCLUDE_DIR) -Wall -Wextra -std=c11
 
 .PHONY: all lib ulib examples demo linux-artifacts artifacts stage-rootfs clean-linux clean-dist driver driver-clean zephyr-samples zephyr-publisher zephyr-subscriber zephyr-pingpong install uninstall check check-uapi check-zephyr-glue output_dir clean rebuild
@@ -111,9 +119,9 @@ check-uapi: output_dir $(LAYOUT_TEST_BIN)
 check-zephyr-glue:
 	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/drivers/virt/axivc/axivc_zephyr.c
 	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/drivers/virt/axivc/axivc_platform_stub.c
-	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/samples/axivc/publisher/src/main.c
-	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/samples/axivc/subscriber/src/main.c
-	$(HOSTCC) $(ZEPHYR_CFLAGS) -fsyntax-only zephyr/samples/axivc/pingpong/src/main.c
+	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/publisher/src/main.cpp
+	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/subscriber/src/main.cpp
+	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/pingpong/src/main.cpp
 
 $(LIB_STATIC): $(LIB_OBJ)
 	$(CAR) rcs $@ $^
@@ -134,14 +142,14 @@ $(PKG_CONFIG_FILE): output_dir
 $(BUILD_DIR)/src/%.o: $(SRC_DIR)/%.c
 	$(CCOMP) $(LIB_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/examples/axivc-pub: $(EXAMPLE_SRC_DIR)/publish.c $(LIB_STATIC)
-	$(CCOMP) $(EXAMPLE_CFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
+$(BUILD_DIR)/examples/axivc-pub: $(EXAMPLE_SRC_DIR)/publish.cpp $(LIB_STATIC)
+	$(CXXCOMP) $(EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
-$(BUILD_DIR)/examples/axivc-sub: $(EXAMPLE_SRC_DIR)/subscribe.c $(LIB_STATIC)
-	$(CCOMP) $(EXAMPLE_CFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
+$(BUILD_DIR)/examples/axivc-sub: $(EXAMPLE_SRC_DIR)/subscribe.cpp $(LIB_STATIC)
+	$(CXXCOMP) $(EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
-$(BUILD_DIR)/examples/axivc-pingpong: $(EXAMPLE_SRC_DIR)/pingpong.c $(LIB_STATIC)
-	$(CCOMP) $(EXAMPLE_CFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
+$(BUILD_DIR)/examples/axivc-pingpong: $(EXAMPLE_SRC_DIR)/pingpong.cpp $(LIB_STATIC)
+	$(CXXCOMP) $(EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
 $(LAYOUT_TEST_BIN): $(LAYOUT_TEST_SRC)
 	@mkdir -p $(BUILD_DIR)/tests
