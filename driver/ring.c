@@ -3,8 +3,36 @@
 #include <linux/errno.h>
 #include <linux/string.h>
 
+#ifdef CONFIG_ARM64
+#include <asm/cacheflush.h>
+#endif
+
 #include "includes/ring.h"
 #include "includes/utils.h"
+
+static void axivc_cache_flush(const void *addr, size_t len)
+{
+#ifdef CONFIG_ARM64
+	unsigned long start = (unsigned long)addr;
+
+	dcache_clean_poc(start, start + len);
+#else
+	(void)addr;
+	(void)len;
+#endif
+}
+
+static void axivc_cache_invalidate(const void *addr, size_t len)
+{
+#ifdef CONFIG_ARM64
+	unsigned long start = (unsigned long)addr;
+
+	dcache_inval_poc(start, start + len);
+#else
+	(void)addr;
+	(void)len;
+#endif
+}
 
 static inline struct axivc_ring *axivc_publisher_to_subscriber_ring(void *base)
 {
@@ -41,16 +69,20 @@ static bool axivc_message_kind_is_known(u32 kind)
 static bool axivc_ring_can_send(struct axivc_ring *ring)
 {
 	u32 tail = READ_ONCE(ring->tail);
-	u32 head = smp_load_acquire(&ring->head);
+	u32 head;
 
+	axivc_cache_invalidate(&ring->head, sizeof(ring->head));
+	head = smp_load_acquire(&ring->head);
 	return (u32)(tail - head) < AXIVC_RING_CAPACITY;
 }
 
 static bool axivc_ring_can_recv(struct axivc_ring *ring)
 {
 	u32 head = READ_ONCE(ring->head);
-	u32 tail = smp_load_acquire(&ring->tail);
+	u32 tail;
 
+	axivc_cache_invalidate(&ring->tail, sizeof(ring->tail));
+	tail = smp_load_acquire(&ring->tail);
 	return head != tail;
 }
 
@@ -76,7 +108,9 @@ static int axivc_ring_send(
 	WRITE_ONCE(slot->sequence, sequence);
 	WRITE_ONCE(slot->len, len);
 	WRITE_ONCE(slot->kind, kind);
+	axivc_cache_flush(slot, sizeof(*slot));
 	smp_store_release(&ring->tail, tail + 1);
+	axivc_cache_flush(&ring->tail, sizeof(ring->tail));
 	return 0;
 }
 
@@ -92,12 +126,14 @@ static int axivc_ring_recv(
 	size_t len;
 
 	head = READ_ONCE(ring->head);
+	axivc_cache_invalidate(&ring->tail, sizeof(ring->tail));
 	tail = smp_load_acquire(&ring->tail);
 	if (head == tail)
 		return 0;
 
 	slot_index = head % AXIVC_RING_CAPACITY;
 	slot = &ring->slots[slot_index];
+	axivc_cache_invalidate(slot, sizeof(*slot));
 	raw_kind = READ_ONCE(slot->kind);
 	if (!axivc_message_kind_is_known(raw_kind))
 		return -EPROTO;
@@ -114,6 +150,7 @@ static int axivc_ring_recv(
 		*kind = raw_kind;
 	*out_len = len;
 	smp_store_release(&ring->head, head + 1);
+	axivc_cache_flush(&ring->head, sizeof(ring->head));
 	return 1;
 }
 
@@ -162,6 +199,7 @@ static void axivc_region_init(
 		axivc_subscriber_to_publisher_ring(base), AXIVC_RING_ROLE_SUBSCRIBER);
 	smp_store_release(&header->version, AXIVC_REGION_VERSION);
 	smp_store_release(&header->magic, AXIVC_REGION_MAGIC);
+	axivc_cache_flush(region, sizeof(*region));
 }
 
 int axivc_region_validate(
@@ -171,6 +209,7 @@ int axivc_region_validate(
 	struct axivc_region_header *header = &region->header;
 
 	axivc_check_layout();
+	axivc_cache_invalidate(region, sizeof(*region));
 	if (shm_region_size < sizeof(struct axivc_region))
 		return -EINVAL;
 	if (READ_ONCE(region->publisher_id) != publisher_id ||

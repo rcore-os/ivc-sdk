@@ -278,9 +278,17 @@ axivc_subscribe(uint64_t publisher_vm_id, uint64_t key, int timeout_ms)
 
 	if (ret < 0)
 		goto fail;
-	ret = validate_region(
-		channel->transport.region, channel->transport.region_size,
-		publisher_vm_id, key);
+	do
+	{
+		ret = validate_region(
+			channel->transport.region, channel->transport.region_size,
+			publisher_vm_id, key);
+		if (ret == 0)
+			break;
+		if (ret != -EAGAIN)
+			goto fail_close;
+		axivc_zephyr_platform_wait(&channel->transport, timeout_ms);
+	} while (!timed_out(start_ms, timeout_ms));
 	if (ret < 0)
 		goto fail_close;
 	return channel;

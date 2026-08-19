@@ -1,0 +1,16 @@
+serial = "/dev/ttyUSB0"
+baud_rate = "1500000"
+dtb_file = "os/axvisor/configs/board/orangepi-5-plus.dtb"
+
+success_regex = [
+  "(?m)^(?:\\[VM 1\\] )?linux axivc publisher finished\\s*$",
+  "(?m)^(?:\\[VM 2\\] )?AXIVC Zephyr subscriber done\\s*$",
+]
+fail_regex = [
+  "(?i)\\bpanic(?:ked)?\\b",
+  "(?i)kernel panic",
+  "Failed to initialize guest VM",
+  "AXIVC Zephyr subscriber open failed",
+  "(?m)^(?:\\[VM 1\\] )?linux axivc publisher failed\\s*$",
+]
+timeout = 300

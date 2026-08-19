@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static char message[AXIVC_SLOT_PAYLOAD_SIZE + 1];
 
@@ -30,6 +31,9 @@ int main(void)
 		}
 		printf("AXIVC published: %s\n", message);
 	}
+
+	if (AXIVC_DEMO_PUBLISHER_LINGER_MS > 0)
+		usleep(AXIVC_DEMO_PUBLISHER_LINGER_MS * 1000);
 
 	if (axivc_close(channel) < 0 && ret == 0)
 		ret = 1;

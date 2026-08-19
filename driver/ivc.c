@@ -30,7 +30,7 @@ struct axivc_publisher_vdev
 	uint64_t key;
 	uint64_t shm_base;
 	uint64_t shm_size;
-	void __iomem *mapped_shm_base;
+	void *mapped_shm_base;
 
 	struct list_head list;
 };
@@ -45,7 +45,7 @@ struct axivc_subscriber_vdev
 	uint64_t key;
 	uint64_t shm_base;
 	uint64_t shm_size;
-	void __iomem *mapped_shm_base;
+	void *mapped_shm_base;
 
 	struct list_head list;
 };
@@ -68,7 +68,7 @@ struct axivc_hvc_output
 };
 
 static int ivc_wait_for_region_ready(
-	void __iomem *mapped_shm_base, uint64_t shm_size, uint64_t publisher_id,
+	void *mapped_shm_base, uint64_t shm_size, uint64_t publisher_id,
 	uint64_t key)
 {
 	int attempt;
@@ -203,7 +203,7 @@ int ivc_publish_channel(
 	uint64_t shm_base_ptr;
 	uint64_t shm_size_ptr;
 	struct axivc_publisher_vdev *vdev;
-	void __iomem *mapped_shm_base;
+	void *mapped_shm_base;
 	struct axivc_hvc_output *hvc_output;
 
 	INFO(
@@ -241,10 +241,7 @@ int ivc_publish_channel(
 		"size: 0x%llx key 0x%llx\n",
 		shm_base, shm_size, channel_key);
 
-	// Map the shared memory base to kernel space.
-	// This assumes that the shared memory is already allocated and accessible.
-	// The shared memory base should be a physical address.
-	mapped_shm_base = ioremap(shm_base, shm_size);
+	mapped_shm_base = memremap(shm_base, shm_size, MEMREMAP_WB);
 	if (!mapped_shm_base)
 	{
 		ERROR("axvisor: Failed to map shared memory base\n");
@@ -256,7 +253,7 @@ int ivc_publish_channel(
 
 	if (pub_vdev_count >= MAX_VDEVS)
 	{
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		mutex_unlock(&pub_vdev_lock);
 		return -ENOMEM;
 	}
@@ -267,7 +264,7 @@ int ivc_publish_channel(
 	vdev = kzalloc(sizeof(*vdev), GFP_KERNEL);
 	if (!vdev)
 	{
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		mutex_unlock(&pub_vdev_lock);
 		return -ENOMEM;
 	}
@@ -295,7 +292,7 @@ int ivc_publish_channel(
 	if (ret)
 	{
 		kfree(vdev);
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		mutex_unlock(&pub_vdev_lock);
 		return ret;
 	}
@@ -337,7 +334,7 @@ int ivc_unpublish_channel(uint64_t channel_key)
 		{
 			found = true;
 			// Unmap the shared memory base from kernel space.
-			iounmap(vdev->mapped_shm_base);
+			memunmap(vdev->mapped_shm_base);
 			// Unregister the publisher device
 			ret = ivc_unregister_publisher_vdev(vdev);
 			if (ret < 0)
@@ -403,7 +400,7 @@ int ivc_subscribe_channel(u64 publisher_id, u64 key, char *sub_dev_name)
 	uint64_t shm_base_ptr;
 	uint64_t shm_size_ptr;
 	struct axivc_subscriber_vdev *vdev;
-	void __iomem *mapped_shm_base;
+	void *mapped_shm_base;
 	struct axivc_hvc_output *hvc_output;
 
 	INFO("axvisor: Subscribing to IVC channel with key: 0x%llx\n", key);
@@ -437,10 +434,7 @@ int ivc_subscribe_channel(u64 publisher_id, u64 key, char *sub_dev_name)
 		"size: 0x%llx\n",
 		shm_base, shm_size);
 
-	// Map the shared memory base to kernel space.
-	// This assumes that the shared memory is already allocated and accessible.
-	// The shared memory base should be a physical address.
-	mapped_shm_base = ioremap(shm_base, shm_size);
+	mapped_shm_base = memremap(shm_base, shm_size, MEMREMAP_WB);
 	if (!mapped_shm_base)
 	{
 		ERROR("axvisor: Failed to map shared memory base\n");
@@ -455,7 +449,7 @@ int ivc_subscribe_channel(u64 publisher_id, u64 key, char *sub_dev_name)
 			"axvisor: Shared IVC region is not axivc v2 compatible, error "
 			"code: %d\n",
 			ret);
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		hvc_unsubscribe_channel(publisher_id, key);
 		return ret;
 	}
@@ -463,7 +457,7 @@ int ivc_subscribe_channel(u64 publisher_id, u64 key, char *sub_dev_name)
 
 	if (sub_vdev_count >= MAX_VDEVS)
 	{
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		mutex_unlock(&sub_vdev_lock);
 		return -ENOMEM;
 	}
@@ -472,7 +466,7 @@ int ivc_subscribe_channel(u64 publisher_id, u64 key, char *sub_dev_name)
 	vdev = kzalloc(sizeof(*vdev), GFP_KERNEL);
 	if (!vdev)
 	{
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		mutex_unlock(&sub_vdev_lock);
 		return -ENOMEM;
 	}
@@ -499,7 +493,7 @@ int ivc_subscribe_channel(u64 publisher_id, u64 key, char *sub_dev_name)
 	if (ret)
 	{
 		kfree(vdev);
-		iounmap(mapped_shm_base);
+		memunmap(mapped_shm_base);
 		mutex_unlock(&sub_vdev_lock);
 		return ret;
 	}
@@ -546,7 +540,7 @@ int ivc_unsubscribe_channel(u64 publisher_id, u64 key)
 		{
 			found = true;
 			// Unmap the shared memory base from kernel space.
-			iounmap(vdev->mapped_shm_base);
+			memunmap(vdev->mapped_shm_base);
 			// Unregister the subscriber device
 			ret = ivc_unregister_subscriber_vdev(vdev);
 			if (ret < 0)
@@ -608,7 +602,7 @@ static ssize_t axivc_publisher_read(
 	struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
 	struct axivc_publisher_vdev *vdev = file->private_data;
-	void __iomem *mapped_shm_base = vdev->mapped_shm_base;
+	void *mapped_shm_base = vdev->mapped_shm_base;
 	u64 sequence = 0;
 	u32 kind = 0;
 	ssize_t ret;
@@ -642,7 +636,7 @@ static ssize_t axivc_publisher_write(
 	struct file *file, const char __user *buf, size_t count, loff_t *ppos)
 {
 	struct axivc_publisher_vdev *vdev = file->private_data;
-	void __iomem *mapped_shm_base = vdev->mapped_shm_base;
+	void *mapped_shm_base = vdev->mapped_shm_base;
 	ssize_t ret;
 
 	if (!vdev->active)
@@ -759,7 +753,7 @@ static ssize_t axivc_subscriber_read(
 	struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
 	struct axivc_subscriber_vdev *vdev = file->private_data;
-	void __iomem *mapped_shm_base = vdev->mapped_shm_base;
+	void *mapped_shm_base = vdev->mapped_shm_base;
 	u64 sequence = 0;
 	ssize_t ret;
 
@@ -817,7 +811,7 @@ static ssize_t axivc_subscriber_write(
 	struct file *file, const char __user *buf, size_t count, loff_t *ppos)
 {
 	struct axivc_subscriber_vdev *vdev = file->private_data;
-	void __iomem *mapped_shm_base = vdev->mapped_shm_base;
+	void *mapped_shm_base = vdev->mapped_shm_base;
 	ssize_t ret;
 
 	if (!vdev->active)
@@ -869,7 +863,7 @@ static __poll_t axivc_publisher_poll(
 	struct file *file, struct poll_table_struct *wait)
 {
 	struct axivc_publisher_vdev *vdev = file->private_data;
-	void __iomem *mapped_shm_base;
+	void *mapped_shm_base;
 	__poll_t mask = 0;
 
 	if (!vdev || !vdev->active)
@@ -888,7 +882,7 @@ static __poll_t axivc_subscriber_poll(
 	struct file *file, struct poll_table_struct *wait)
 {
 	struct axivc_subscriber_vdev *vdev = file->private_data;
-	void __iomem *mapped_shm_base;
+	void *mapped_shm_base;
 	__poll_t mask = 0;
 
 	if (!vdev || !vdev->active)
