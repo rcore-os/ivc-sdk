@@ -42,7 +42,7 @@ make check HOSTCC=cc
 - `/guest/linux/initramfs.cpio`：Linux 客户机 initramfs。
 - `/guest/zephyr/zephyr.bin`：Zephyr 订阅端客户机镜像。
 
-`ivc-sdk` 会构建 `axvisor.ko`、Linux 用户态程序和 Zephyr 镜像。Linux 客户机的 `initramfs.cpio` 是运行时输入文件，需要已经存在于板子的 rootfs 中，或者由镜像/rootfs 构建流程额外提供。
+`ivc-sdk` 会构建 Linux 客户机内核镜像、`axvisor.ko`、Linux 用户态程序和 Zephyr 镜像。Linux 客户机的 `initramfs.cpio` 是运行时输入文件，需要已经存在于板子的 rootfs 中，或者由镜像/rootfs 构建流程额外提供。
 
 本仓库提供的 Orange Pi 5 Plus AxVisor VM 配置位于：
 
@@ -63,6 +63,7 @@ cd <ivc-sdk>
 脚本会根据自身位置定位 `ivc-sdk` 仓库根目录，不依赖固定的本地路径。默认会完成：
 
 - 准备 Orange Pi Linux 内核构建目录，用于构建 `axvisor.ko`。
+- 构建和 `axvisor.ko` 匹配的 Linux 客户机内核镜像。
 - 构建 Linux 用户态程序和 `axvisor.ko`。
 - 构建 Orange Pi 5 Plus Zephyr 订阅端镜像。
 
@@ -70,6 +71,7 @@ cd <ivc-sdk>
 
 - `driver/axvisor.ko`
 - `build/examples/axivc-pub`
+- `build/orangepi/linux/orangepi-5-plus`
 - `build/zephyr-orangepi/subscriber/zephyr/zephyr.bin`
 
 脚本默认使用本仓库下的 `.deps/` 和 `build/` 目录保存依赖和构建产物，换到另一台机器后仍然可以直接执行。
@@ -128,6 +130,7 @@ vermagic:       6.1.99-rockchip-rk3588 SMP mod_unload aarch64
 
 - `driver/axvisor.ko`
 - `build/examples/axivc-pub`
+- `build/orangepi/linux/orangepi-5-plus`
 - `build/zephyr-orangepi/subscriber/zephyr/zephyr.bin`
 
 Orange Pi AxVisor 配置中期望的 Zephyr 入口地址为：
@@ -151,29 +154,25 @@ Orange Pi AxVisor 配置中期望的 Zephyr 入口地址为：
 - 用户名：`root`
 - 密码：`root`
 
-复制 Linux 驱动、发布端程序和 Zephyr 镜像：
+复制 Linux 驱动、发布端程序、Linux 客户机内核镜像和 Zephyr 镜像：
 
 ```bash
 cd <ivc-sdk>
 
 scp driver/axvisor.ko build/examples/axivc-pub root@10.3.10.35:/root/
+scp build/orangepi/linux/orangepi-5-plus \
+  root@10.3.10.35:/guest/linux/orangepi-5-plus
 scp build/zephyr-orangepi/subscriber/zephyr/zephyr.bin \
   root@10.3.10.35:/guest/zephyr/zephyr.bin
 ```
 
-确认 Linux 客户机内核镜像和 `axvisor.ko` 的内核版本匹配。如果板子的 `/boot/Image` 就是需要使用的客户机内核，可以把它复制到 AxVisor 客户机路径，并保留旧镜像备份：
+确认 Linux 客户机内核镜像、`axvisor.ko`、发布端程序和 Zephyr 镜像都已经复制到位：
 
 ```bash
 ssh root@10.3.10.35
 
 mkdir -p /guest/linux /guest/zephyr
 
-if [ ! -e /guest/linux/orangepi-5-plus.6.1.43.bak ]; then
-  cp -a /guest/linux/orangepi-5-plus \
-    /guest/linux/orangepi-5-plus.6.1.43.bak
-fi
-
-cp -f /boot/Image /guest/linux/orangepi-5-plus
 sync
 
 ls -l /root/axvisor.ko /root/axivc-pub \

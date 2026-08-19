@@ -28,9 +28,12 @@ BOARD_KERNEL_CONFIG="${BOARD_KERNEL_CONFIG:-/boot/config-${KERNEL_RELEASE}}"
 ZEPHYR_BOARD="${ZEPHYR_BOARD:-orangepi_5_plus_rk3588}"
 ZEPHYR_BUILD_ROOT="${ZEPHYR_BUILD_ROOT:-${ROOT_DIR}/build/zephyr-orangepi}"
 ZEPHYR_SAMPLE="${ZEPHYR_SAMPLE:-subscriber}"
+ORANGEPI_LINUX_IMAGE_OUT="${ORANGEPI_LINUX_IMAGE_OUT:-${ROOT_DIR}/build/orangepi/linux/orangepi-5-plus}"
+JOBS="${JOBS:-$(nproc)}"
 
 SKIP_KERNEL_FETCH="${SKIP_KERNEL_FETCH:-0}"
 SKIP_KERNEL_PREPARE="${SKIP_KERNEL_PREPARE:-0}"
+SKIP_LINUX_IMAGE_BUILD="${SKIP_LINUX_IMAGE_BUILD:-0}"
 SKIP_LINUX_BUILD="${SKIP_LINUX_BUILD:-0}"
 SKIP_ZEPHYR_BUILD="${SKIP_ZEPHYR_BUILD:-0}"
 KBUILD_MODPOST_WARN="${KBUILD_MODPOST_WARN:-1}"
@@ -59,8 +62,9 @@ usage()
 
 一键构建 Orange Pi 5 Plus AXIVC 产物：
   1. 准备 Linux 内核构建目录，用于构建 axvisor.ko
-  2. 构建 Linux 用户态程序和 axvisor.ko
-  3. 构建 Zephyr 订阅端镜像
+  2. 构建 Linux 客户机内核镜像
+  3. 构建 Linux 用户态程序和 axvisor.ko
+  4. 构建 Zephyr 订阅端镜像
 
 常用环境变量：
   KDIR                    已有的 Linux 内核源码/构建目录。默认：${ROOT_DIR}/.deps/linux-orangepi-rk3588
@@ -76,6 +80,8 @@ usage()
   KERNEL_REF              Orange Pi 内核分支或提交。默认：${KERNEL_REF}
   KERNEL_RELEASE          期望的内核版本。默认：${KERNEL_RELEASE}
   KERNEL_LOCALVERSION     内核 prepare 使用的 LOCALVERSION。默认：${KERNEL_LOCALVERSION}
+  ORANGEPI_LINUX_IMAGE_OUT Linux 客户机内核镜像输出路径。默认：${ORANGEPI_LINUX_IMAGE_OUT}
+  JOBS                    并行构建任务数。默认：$(nproc)
   CROSS                   用户态程序工具链前缀。默认：${CROSS}
   KERNEL_CROSS_COMPILE    内核模块工具链前缀。默认：${KERNEL_CROSS_COMPILE}
   ZEPHYR_BOARD            Zephyr board。默认：${ZEPHYR_BOARD}
@@ -85,6 +91,7 @@ usage()
 可选开关：
   SKIP_KERNEL_FETCH=1     KDIR 不存在时不拉取内核源码。
   SKIP_KERNEL_PREPARE=1   不执行 olddefconfig/modules_prepare。
+  SKIP_LINUX_IMAGE_BUILD=1 不构建 Linux 客户机内核镜像。
   SKIP_LINUX_BUILD=1      不构建 Linux 示例程序和驱动。
   SKIP_ZEPHYR_BUILD=1     不构建 Zephyr 示例。
 EOF
@@ -242,6 +249,29 @@ prepare_kernel_tree()
 	fi
 }
 
+build_linux_guest_image()
+{
+	local image="${KDIR}/arch/${ARCH}/boot/Image"
+
+	if [[ "${SKIP_LINUX_IMAGE_BUILD}" == "1" ]]; then
+		info "Skipping Linux guest kernel image build"
+		return 0
+	fi
+
+	info "Building Linux guest kernel image"
+	make -C "${KDIR}" \
+		ARCH="${ARCH}" \
+		CROSS_COMPILE="${KERNEL_CROSS_COMPILE}" \
+		LOCALVERSION="${KERNEL_LOCALVERSION}" \
+		-j"${JOBS}" \
+		Image
+
+	[[ -f "${image}" ]] || die "Linux guest kernel image was not produced: ${image}"
+
+	mkdir -p "$(dirname -- "${ORANGEPI_LINUX_IMAGE_OUT}")"
+	install -m 0644 "${image}" "${ORANGEPI_LINUX_IMAGE_OUT}"
+}
+
 build_linux_artifacts()
 {
 	if [[ "${SKIP_LINUX_BUILD}" == "1" ]]; then
@@ -278,6 +308,7 @@ print_outputs()
 构建产物：
   Linux 驱动：       ${ROOT_DIR}/driver/axvisor.ko
   Linux 发布端：     ${ROOT_DIR}/build/examples/axivc-pub
+  Linux 客户机内核： ${ORANGEPI_LINUX_IMAGE_OUT}
   Zephyr 镜像：      ${ZEPHYR_BUILD_ROOT}/${ZEPHYR_SAMPLE}/zephyr/zephyr.bin
 EOF
 }
@@ -297,6 +328,7 @@ main()
 	esac
 
 	prepare_kernel_tree
+	build_linux_guest_image
 	build_linux_artifacts
 	build_zephyr_artifact
 	print_outputs
