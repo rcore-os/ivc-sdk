@@ -82,10 +82,10 @@ Orange Pi 5 Plus 的 Linux 内核默认对齐 `tgosimages` 的构建方式：
 - `BOARD=orangepi5plus`
 - `BRANCH=current`
 - 内核分支：`orange-pi-6.1-rk35xx`
-- 内核配置：`linux-rockchip-rk3588-current.config`
+- 内核配置：`configs/orangepi/linux-rockchip-rk3588-current.config`
 - 期望内核版本：`6.1.99-rockchip-rk3588`
 
-因此默认构建 `axvisor.ko` 时不需要连接开发板获取 `/boot/config-*`。只有在开发板运行的内核已经和默认版本不一致时，才需要显式指定 `KERNEL_CONFIG` 或 `KERNEL_CONFIG_SOURCE=board`。
+因此默认构建时不需要连接开发板获取 `/boot/config-*`，也不需要拉取 `orangepi-build`。脚本只会拉取实际用于编译 Linux 客户机内核和 `axvisor.ko` 的 `linux-orangepi` 内核源码。只有在开发板运行的内核已经和默认版本不一致时，才需要显式指定 `KERNEL_CONFIG` 或 `KERNEL_CONFIG_SOURCE=board`。
 
 下面这些命令是不同场景下的执行方式，不需要全部执行；选择符合当前环境的一条运行即可：
 
@@ -111,6 +111,10 @@ ZEPHYR_BASE=/path/to/zephyr \
 
 # 方式 6：开发板内核和默认版本不一致时，才从开发板获取 config
 KERNEL_CONFIG_SOURCE=board BOARD_SSH=root@192.168.1.20 \
+  ./scripts/build-orangepi-artifacts.sh
+
+# 方式 7：需要重新从 orangepi-build 获取 config 时才使用
+KERNEL_CONFIG_SOURCE=orangepi-build \
   ./scripts/build-orangepi-artifacts.sh
 ```
 

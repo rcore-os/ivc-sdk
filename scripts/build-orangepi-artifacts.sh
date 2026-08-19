@@ -19,7 +19,8 @@ ORANGEPI_BUILD_REPO_URL="${ORANGEPI_BUILD_REPO_URL:-https://github.com/orangepi-
 ORANGEPI_BUILD_REF="${ORANGEPI_BUILD_REF:-a616d6f7cf06fcc2e708191930f5aa9eb2193115}"
 ORANGEPI_BUILD_DIR="${ORANGEPI_BUILD_DIR:-${ROOT_DIR}/.deps/orangepi-build}"
 ORANGEPI_KERNEL_CONFIG="${ORANGEPI_KERNEL_CONFIG:-linux-rockchip-rk3588-current}"
-KERNEL_CONFIG_SOURCE="${KERNEL_CONFIG_SOURCE:-orangepi-build}"
+BUILTIN_KERNEL_CONFIG="${BUILTIN_KERNEL_CONFIG:-${ROOT_DIR}/configs/orangepi/${ORANGEPI_KERNEL_CONFIG}.config}"
+KERNEL_CONFIG_SOURCE="${KERNEL_CONFIG_SOURCE:-builtin}"
 KERNEL_CONFIG_CACHE="${KERNEL_CONFIG_CACHE:-${ROOT_DIR}/.deps/${ORANGEPI_KERNEL_CONFIG}.config}"
 KERNEL_CONFIG="${KERNEL_CONFIG:-}"
 BOARD_SSH="${BOARD_SSH:-root@10.3.10.35}"
@@ -69,11 +70,12 @@ usage()
 常用环境变量：
   KDIR                    已有的 Linux 内核源码/构建目录。默认：${ROOT_DIR}/.deps/linux-orangepi-rk3588
   KERNEL_CONFIG           本机内核配置文件，会复制到 KDIR/.config。
-  KERNEL_CONFIG_SOURCE    内核配置来源：orangepi-build、existing 或 board。默认：orangepi-build
-  ORANGEPI_BUILD_REPO_URL Orange Pi 构建仓库。默认：${ORANGEPI_BUILD_REPO_URL}
-  ORANGEPI_BUILD_REF      Orange Pi 构建仓库版本。默认：${ORANGEPI_BUILD_REF}
-  ORANGEPI_BUILD_DIR      Orange Pi 构建仓库本地路径。默认：${ORANGEPI_BUILD_DIR}
+  KERNEL_CONFIG_SOURCE    内核配置来源：builtin、orangepi-build、existing 或 board。默认：builtin
+  BUILTIN_KERNEL_CONFIG   仓库内置内核配置路径。默认：${BUILTIN_KERNEL_CONFIG}
   ORANGEPI_KERNEL_CONFIG  Orange Pi 内核配置名。默认：${ORANGEPI_KERNEL_CONFIG}
+  ORANGEPI_BUILD_REPO_URL KERNEL_CONFIG_SOURCE=orangepi-build 时使用的构建仓库。默认：${ORANGEPI_BUILD_REPO_URL}
+  ORANGEPI_BUILD_REF      KERNEL_CONFIG_SOURCE=orangepi-build 时使用的构建仓库版本。默认：${ORANGEPI_BUILD_REF}
+  ORANGEPI_BUILD_DIR      KERNEL_CONFIG_SOURCE=orangepi-build 时使用的构建仓库本地路径。默认：${ORANGEPI_BUILD_DIR}
   BOARD_SSH               KERNEL_CONFIG_SOURCE=board 时使用的开发板 SSH 地址。默认：root@10.3.10.35
   BOARD_KERNEL_CONFIG     KERNEL_CONFIG_SOURCE=board 时开发板上的内核配置路径。默认：/boot/config-${KERNEL_RELEASE}
   KERNEL_REPO_URL         Orange Pi 内核仓库。默认：${KERNEL_REPO_URL}
@@ -176,6 +178,17 @@ copy_orangepi_build_config()
 	cp "${KERNEL_CONFIG_CACHE}" "${KDIR}/.config"
 }
 
+copy_builtin_kernel_config()
+{
+	[[ -f "${BUILTIN_KERNEL_CONFIG}" ]] ||
+		die "Built-in kernel config not found: ${BUILTIN_KERNEL_CONFIG}"
+
+	info "Copying built-in Linux kernel config from ${BUILTIN_KERNEL_CONFIG}"
+	mkdir -p "$(dirname -- "${KERNEL_CONFIG_CACHE}")"
+	cp "${BUILTIN_KERNEL_CONFIG}" "${KERNEL_CONFIG_CACHE}"
+	cp "${KERNEL_CONFIG_CACHE}" "${KDIR}/.config"
+}
+
 ensure_kernel_config()
 {
 	if [[ -n "${KERNEL_CONFIG}" ]]; then
@@ -194,6 +207,11 @@ ensure_kernel_config()
 		die "KERNEL_CONFIG_SOURCE=existing but ${KDIR}/.config does not exist"
 	fi
 
+	if [[ "${KERNEL_CONFIG_SOURCE}" == "builtin" ]]; then
+		copy_builtin_kernel_config
+		return 0
+	fi
+
 	if [[ "${KERNEL_CONFIG_SOURCE}" == "orangepi-build" ]]; then
 		copy_orangepi_build_config
 		return 0
@@ -210,7 +228,7 @@ ensure_kernel_config()
 		return 0
 	fi
 
-	die "Unknown KERNEL_CONFIG_SOURCE: ${KERNEL_CONFIG_SOURCE} (expected orangepi-build, existing, or board)"
+	die "Unknown KERNEL_CONFIG_SOURCE: ${KERNEL_CONFIG_SOURCE} (expected builtin, orangepi-build, existing, or board)"
 }
 
 prepare_kernel_tree()
