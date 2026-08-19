@@ -3,7 +3,7 @@ features = [
   "ax-driver/rockchip-sdhci",
   "fs",
 ]
-log = "Error"
+log = "Info"
 target = "aarch64-unknown-none-softfloat"
 vm_configs = [
   "../ivc-sdk/configs/axvisor/orangepi-5-plus/linux-axivc-publisher.toml",

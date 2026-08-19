@@ -9,6 +9,7 @@ BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
 STAGE_DIR="${STAGE_DIR:-${DIST_DIR}/rootfs}"
 ZEPHYR_BUILD_ROOT="${ZEPHYR_BUILD_ROOT:-${BUILD_DIR}/zephyr}"
+STAGE_ZEPHYR_SAMPLES="${STAGE_ZEPHYR_SAMPLES:-publisher subscriber pingpong}"
 STAGE_ELF_ARCH="${STAGE_ELF_ARCH:-ARM aarch64}"
 STAGE_SKIP_ARCH_CHECK="${STAGE_SKIP_ARCH_CHECK:-0}"
 
@@ -99,7 +100,7 @@ stage_zephyr_sample()
 {
 	local sample="$1"
 	local src_dir="${ZEPHYR_BUILD_ROOT}/${sample}/zephyr"
-	local dst_dir="${STAGE_DIR}/opt/ivc-sdk/zephyr/${sample}"
+	local dst_dir="${STAGE_DIR}/zephyr/${sample}"
 
 	need_file "${src_dir}/zephyr.elf"
 	check_elf_arch "${src_dir}/zephyr.elf"
@@ -122,21 +123,23 @@ Linux commands:
   axivc-pingpong
 
 Zephyr images are staged under:
-  /opt/ivc-sdk/zephyr/publisher
-  /opt/ivc-sdk/zephyr/subscriber
-  /opt/ivc-sdk/zephyr/pingpong
+  /zephyr/publisher
+  /zephyr/subscriber
+  /zephyr/pingpong
 EOF
 }
 
 main()
 {
+	local sample
+
 	info "Staging AXIVC rootfs files into ${STAGE_DIR}"
 	safe_reset_stage
 	stage_linux_user
 	stage_driver
-	stage_zephyr_sample publisher
-	stage_zephyr_sample subscriber
-	stage_zephyr_sample pingpong
+	for sample in ${STAGE_ZEPHYR_SAMPLES}; do
+		stage_zephyr_sample "${sample}"
+	done
 	stage_test_readme
 	info "Rootfs staging tree is ready: ${STAGE_DIR}"
 }

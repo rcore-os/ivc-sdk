@@ -67,16 +67,16 @@ The default staging tree is:
 
 ```text
 dist/rootfs/
-├── opt/ivc-sdk/zephyr/
-│   ├── publisher/zephyr.elf
-│   ├── subscriber/zephyr.elf
-│   └── pingpong/zephyr.elf
 ├── root/ivc-sdk/axvisor.ko
 ├── root/ivc-sdk/README-test.txt
 ├── usr/bin/axivc-pingpong
 ├── usr/bin/axivc-pub
 ├── usr/bin/axivc-sub
-└── usr/lib/libaxivc.so
+├── usr/lib/libaxivc.so
+└── zephyr/
+    ├── publisher/zephyr.elf
+    ├── subscriber/zephyr.elf
+    └── pingpong/zephyr.elf
 ```
 
 The Zephyr directories also include `zephyr.bin`, `zephyr.map`, and
@@ -112,5 +112,5 @@ axivc-pingpong
 The demo programs use the fixed IDs and channel key from
 `include/axivc/demo_config.h`, so no command-line channel parameters are needed.
 
-Zephyr images are copied into `/opt/ivc-sdk/zephyr/` for manual selection by the
+Zephyr images are copied into `/zephyr/` for manual selection by the
 AxVisor/QEMU configuration under test.

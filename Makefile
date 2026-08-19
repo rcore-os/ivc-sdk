@@ -31,6 +31,7 @@ TEST_SRC_DIR 	:= $(MAKEFILE_DIR)tests
 DRIVER_DIR 		:= $(MAKEFILE_DIR)driver
 ZEPHYR_SAMPLE 	?= all
 ZEPHYR_BUILD_ROOT ?= $(BUILD_DIR)/zephyr
+STAGE_ZEPHYR_SAMPLES ?= publisher subscriber pingpong
 
 # Source files and outputs
 LIB_SRC 		:= $(wildcard $(SRC_DIR)/*.c)
@@ -66,18 +67,28 @@ HOSTCC 			?= cc
 HOSTCXX 		?= c++
 HOST_CFLAGS 	?= -I$(INCLUDE_DIR) -Wall -Wextra -std=c11
 
-.PHONY: all lib ulib examples demo linux-artifacts artifacts stage-rootfs clean-linux clean-dist driver driver-clean zephyr-samples zephyr-publisher zephyr-subscriber zephyr-pingpong install uninstall check check-uapi check-zephyr-glue output_dir clean rebuild
+.PHONY: all lib ulib examples demo linux-app linux-artifacts artifacts image stage-rootfs clean-linux clean-dist driver driver-clean zephyr-samples zephyr-publisher zephyr-subscriber zephyr-pingpong install uninstall check check-uapi check-zephyr-glue output_dir clean rebuild
 all: lib examples
 
 lib ulib: output_dir $(LIB_STATIC) $(LIB_SHARED) $(PKG_CONFIG_FILE)
 examples demo: output_dir $(EXAMPLE_BIN)
 linux-artifacts:
-	$(MAKE) clean-linux
-	$(MAKE) all
+	$(MAKE) linux-app
 	$(MAKE) driver
 artifacts: linux-artifacts zephyr-samples
+linux-app:
+	$(MAKE) clean-linux
+	$(MAKE) all
+image:
+	$(MAKE) linux-app
+	$(MAKE) zephyr-subscriber
+	$(MAKE) stage-rootfs STAGE_ZEPHYR_SAMPLES=subscriber
+	@echo
+	@echo "zephyr image located at  $(DIST_DIR)/rootfs/zephyr/subscriber/zephyr.bin"
+	@echo "linux artifacts located at $(DIST_DIR)/rootfs/usr/bin/axivc-pub"
+
 stage-rootfs:
-	$(MAKEFILE_DIR)scripts/stage-rootfs.sh
+	STAGE_ZEPHYR_SAMPLES="$(STAGE_ZEPHYR_SAMPLES)" $(MAKEFILE_DIR)scripts/stage-rootfs.sh
 clean-linux:
 	rm -rf $(BUILD_DIR)/src
 	rm -rf $(BUILD_DIR)/examples
