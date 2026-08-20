@@ -21,6 +21,13 @@ make CROSS=aarch64-linux-musl- all
 make check HOSTCC=cc
 ```
 
+## 文档
+
+- [AXIVC SDK 架构与用户态使用指南](docs/architecture-and-user-guide.md)：介绍整体架构层次、Linux/Zephyr 调用链、共享内存 ABI 和用户态 API 使用方式。
+- [AXIVC v2 ABI](docs/axivc-v2-abi.md)：说明共享内存区域、ring 和 slot 的稳定 ABI。
+- [Zephyr AXIVC Glue](docs/zephyr-axivc.md)：说明 Zephyr 模块、平台 hook 和示例构建方式。
+- [手动 rootfs/QEMU 测试](docs/manual-rootfs-qemu-test.md)：说明如何整理 rootfs 覆盖目录并手动测试。
+
 构建产物会输出到 `build/`：
 
 - `build/libaxivc.a`
