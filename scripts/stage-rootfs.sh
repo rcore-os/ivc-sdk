@@ -9,6 +9,7 @@ BUILD_DIR="${BUILD_DIR:-${ROOT_DIR}/build}"
 DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
 STAGE_DIR="${STAGE_DIR:-${DIST_DIR}/rootfs}"
 ZEPHYR_BUILD_ROOT="${ZEPHYR_BUILD_ROOT:-${BUILD_DIR}/zephyr}"
+STAGE_DRIVER="${STAGE_DRIVER:-1}"
 STAGE_ZEPHYR_SAMPLES="${STAGE_ZEPHYR_SAMPLES:-publisher subscriber pingpong}"
 STAGE_ELF_ARCH="${STAGE_ELF_ARCH:-ARM aarch64}"
 STAGE_SKIP_ARCH_CHECK="${STAGE_SKIP_ARCH_CHECK:-0}"
@@ -136,7 +137,11 @@ main()
 	info "Staging AXIVC rootfs files into ${STAGE_DIR}"
 	safe_reset_stage
 	stage_linux_user
-	stage_driver
+	if [[ "${STAGE_DRIVER}" == "1" ]]; then
+		stage_driver
+	else
+		info "Skipping Linux driver staging"
+	fi
 	for sample in ${STAGE_ZEPHYR_SAMPLES}; do
 		stage_zephyr_sample "${sample}"
 	done

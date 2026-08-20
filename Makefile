@@ -31,6 +31,7 @@ TEST_SRC_DIR 	:= $(MAKEFILE_DIR)tests
 DRIVER_DIR 		:= $(MAKEFILE_DIR)driver
 ZEPHYR_SAMPLE 	?= all
 ZEPHYR_BUILD_ROOT ?= $(BUILD_DIR)/zephyr
+STAGE_DRIVER 	?= 1
 STAGE_ZEPHYR_SAMPLES ?= publisher subscriber pingpong
 
 # Source files and outputs
@@ -82,13 +83,13 @@ linux-app:
 image:
 	$(MAKE) linux-app
 	$(MAKE) zephyr-subscriber
-	$(MAKE) stage-rootfs STAGE_ZEPHYR_SAMPLES=subscriber
+	$(MAKE) stage-rootfs STAGE_DRIVER=0 STAGE_ZEPHYR_SAMPLES=subscriber
 	@echo
 	@echo "zephyr image located at  $(DIST_DIR)/rootfs/zephyr/subscriber/zephyr.bin"
 	@echo "linux artifacts located at $(DIST_DIR)/rootfs/usr/bin/axivc-pub"
 
 stage-rootfs:
-	STAGE_ZEPHYR_SAMPLES="$(STAGE_ZEPHYR_SAMPLES)" $(MAKEFILE_DIR)scripts/stage-rootfs.sh
+	STAGE_DRIVER="$(STAGE_DRIVER)" STAGE_ZEPHYR_SAMPLES="$(STAGE_ZEPHYR_SAMPLES)" $(MAKEFILE_DIR)scripts/stage-rootfs.sh
 clean-linux:
 	rm -rf $(BUILD_DIR)/src
 	rm -rf $(BUILD_DIR)/examples
