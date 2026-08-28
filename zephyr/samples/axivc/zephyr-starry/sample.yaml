@@ -1,0 +1,10 @@
+sample:
+  name: AXIVC Zephyr to Starry
+tests:
+  sample.axivc.zephyr_starry:
+    tags: axivc
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "AXIVC Zephyr-Starry pass"

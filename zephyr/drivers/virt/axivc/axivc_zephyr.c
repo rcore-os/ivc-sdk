@@ -83,9 +83,17 @@ static void init_region(
 	struct axivc_region *region, size_t region_size, uint64_t publisher_id,
 	uint64_t key)
 {
+	uint64_t host_publisher_id;
+	uint64_t host_key;
+
+	axivc_zephyr_platform_invalidate(
+		region, sizeof(region->publisher_id) + sizeof(region->key));
+	host_publisher_id = region->publisher_id;
+	host_key = region->key;
+
 	memset(region, 0, sizeof(*region));
-	region->publisher_id = publisher_id;
-	region->key = key;
+	region->publisher_id = publisher_id ? publisher_id : host_publisher_id;
+	region->key = host_key ? host_key : key;
 	region->header.header_size = AXIVC_REGION_HEADER_SIZE;
 	region->header.region_size = MIN(region_size, (size_t)UINT32_MAX);
 	region->header.features = AXIVC_REGION_FEATURE_SPSC_FIXED_SLOTS;

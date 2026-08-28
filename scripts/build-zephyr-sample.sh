@@ -249,6 +249,7 @@ build_sample()
 	local sample="$1"
 	local app_dir="${ROOT_DIR}/zephyr/samples/axivc/${sample}"
 	local build_dir="${ZEPHYR_BUILD_ROOT}/${sample}"
+	local overlay_file="${app_dir}/boards/${ZEPHYR_BOARD}.overlay"
 	local cmake_args=()
 	local env_args=("ZEPHYR_BASE=${ZEPHYR_BASE}")
 
@@ -264,6 +265,10 @@ build_sample()
 	fi
 
 	cmake_args+=("-DCROSS_COMPILE=${ZEPHYR_CROSS_COMPILE}")
+	if [[ -f "${overlay_file}" ]]; then
+		info "Using devicetree overlay ${overlay_file}"
+		cmake_args+=("-DEXTRA_DTC_OVERLAY_FILE=${overlay_file}")
+	fi
 
 	env "${env_args[@]}" cmake -S "${app_dir}" -B "${build_dir}" -GNinja \
 		-DBOARD="${ZEPHYR_BOARD}" \
@@ -279,7 +284,7 @@ usage()
 {
 	cat <<EOF
 Usage:
-  scripts/build-zephyr-sample.sh [publisher|subscriber|pingpong|all]
+  scripts/build-zephyr-sample.sh [publisher|subscriber|pingpong|zephyr-starry|all]
 
 Environment:
   ZEPHYR_BASE             Local Zephyr path. Default: ${ROOT_DIR}/.deps/zephyr
@@ -304,7 +309,7 @@ main()
 			usage
 			return 0
 			;;
-		publisher|subscriber|pingpong|all)
+		publisher|subscriber|pingpong|zephyr-starry|all)
 			;;
 		*)
 			die "Unknown target: ${target}"
@@ -319,6 +324,7 @@ main()
 		build_sample publisher
 		build_sample subscriber
 		build_sample pingpong
+		build_sample zephyr-starry
 	else
 		build_sample "${target}"
 	fi

@@ -82,6 +82,10 @@ stage_linux_user()
 			"${BUILD_DIR}/examples/${bin}" \
 			"${STAGE_DIR}/usr/bin/${bin}"
 	done
+	check_elf_arch "${BUILD_DIR}/examples/ivc-demo"
+	install -D -m 0755 \
+		"${BUILD_DIR}/examples/ivc-demo" \
+		"${STAGE_DIR}/usr/bin/ivc-demo"
 
 	check_elf_arch "${BUILD_DIR}/libaxivc.so"
 	install -D -m 0755 "${BUILD_DIR}/libaxivc.so" "${STAGE_DIR}/usr/lib/libaxivc.so"
@@ -110,6 +114,7 @@ stage_zephyr_sample()
 	install_if_present "${src_dir}/zephyr.bin" "${dst_dir}/zephyr.bin" 0644
 	install_if_present "${src_dir}/zephyr.map" "${dst_dir}/zephyr.map" 0644
 	install_if_present "${src_dir}/.config" "${dst_dir}/zephyr.config" 0644
+	install_if_present "${src_dir}/zephyr.bin" "${STAGE_DIR}/guest/zephyr/${sample}.bin" 0644
 }
 
 stage_test_readme()
@@ -122,11 +127,16 @@ Linux commands:
   axivc-pub
   axivc-sub
   axivc-pingpong
+  ivc-demo
 
 Zephyr images are staged under:
   /zephyr/publisher
   /zephyr/subscriber
   /zephyr/pingpong
+  /zephyr/zephyr-starry
+
+AxVisor guest payload paths are staged under:
+  /guest/zephyr/<sample>.bin
 EOF
 }
 
