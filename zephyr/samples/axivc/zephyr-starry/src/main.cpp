@@ -1,15 +1,69 @@
 #include <axivc/axivc.h>
 #include <axivc/demo_config.h>
 
+#include <errno.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
+
+struct line_reader
+{
+	char pending[AXIVC_SLOT_PAYLOAD_SIZE * AXIVC_DEMO_MESSAGE_COUNT];
+	size_t len;
+};
+
+static int pop_line(struct line_reader *reader, char *out, size_t cap,
+	size_t *out_len)
+{
+	for (size_t idx = 0; idx < reader->len; idx++)
+	{
+		if (reader->pending[idx] != '\n')
+			continue;
+
+		if (idx > cap)
+			return -EMSGSIZE;
+		memcpy(out, reader->pending, idx);
+		*out_len = idx;
+		memmove(reader->pending, reader->pending + idx + 1,
+			reader->len - idx - 1);
+		reader->len -= idx + 1;
+		return 0;
+	}
+	return -EAGAIN;
+}
+
+static int recv_line(axivc_channel_t *channel, struct line_reader *reader,
+	char *out, size_t cap, size_t *out_len)
+{
+	for (;;)
+	{
+		int ret = pop_line(reader, out, cap, out_len);
+		if (ret != -EAGAIN)
+			return ret;
+
+		char chunk[AXIVC_SLOT_PAYLOAD_SIZE];
+		size_t chunk_len = 0;
+
+		ret = axivc_recv(
+			channel, chunk, sizeof(chunk), &chunk_len,
+			AXIVC_DEMO_TIMEOUT_MS);
+		if (ret < 0)
+			return ret;
+		while (chunk_len && chunk[chunk_len - 1] == '\0')
+			chunk_len--;
+		if (chunk_len > sizeof(reader->pending) - reader->len)
+			return -EMSGSIZE;
+		memcpy(reader->pending + reader->len, chunk, chunk_len);
+		reader->len += chunk_len;
+	}
+}
 
 int main(void)
 {
 	int ret = 0;
 	axivc_channel_t *channel =
 		axivc_publish(AXIVC_DEMO_CHANNEL_KEY, AXIVC_DEMO_CHANNEL_SIZE);
+	struct line_reader reader = {};
 
 	if (!channel)
 	{
@@ -27,7 +81,7 @@ int main(void)
 	{
 		char message[AXIVC_SLOT_PAYLOAD_SIZE];
 
-		snprintk(message, sizeof(message), "zephyr-to-starry-%d", seq);
+		snprintk(message, sizeof(message), "zephyr-to-starry-%d\n", seq);
 		ret = axivc_send(
 			channel, message, strlen(message), AXIVC_DEMO_TIMEOUT_MS);
 		if (ret < 0)
@@ -45,9 +99,7 @@ int main(void)
 		char reply[AXIVC_SLOT_PAYLOAD_SIZE + 1];
 		size_t len = 0;
 
-		ret = axivc_recv(
-			channel, reply, AXIVC_SLOT_PAYLOAD_SIZE, &len,
-			AXIVC_DEMO_TIMEOUT_MS);
+		ret = recv_line(channel, &reader, reply, AXIVC_SLOT_PAYLOAD_SIZE, &len);
 		if (ret < 0)
 		{
 			printk("AXIVC Zephyr recv failed: %s\n", axivc_strerror(ret));

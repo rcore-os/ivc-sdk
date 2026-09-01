@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <unistd.h>
 
 static size_t cstr_len(const char *str)
@@ -146,6 +147,7 @@ static size_t make_reply(char *reply, size_t cap, int seq)
 
 	append_str(reply, cap, &len, "starry-to-zephyr-");
 	append_u64_dec(reply, cap, &len, (uint64_t)seq);
+	append_char(reply, cap, &len, '\n');
 	return len;
 }
 
@@ -154,6 +156,66 @@ static size_t trim_trailing_nul(const char *buf, size_t len)
 	while (len && buf[len - 1] == '\0')
 		len--;
 	return len;
+}
+
+static size_t trim_trailing_line_end(const char *buf, size_t len)
+{
+	while (len && (buf[len - 1] == '\0' || buf[len - 1] == '\n'))
+		len--;
+	return len;
+}
+
+struct line_reader
+{
+	char pending[AXIVC_SLOT_PAYLOAD_SIZE * AXIVC_DEMO_MESSAGE_COUNT];
+	size_t len;
+};
+
+static int pop_line(struct line_reader *reader, char *out, size_t cap,
+	size_t *out_len)
+{
+	for (size_t idx = 0; idx < reader->len; idx++)
+	{
+		if (reader->pending[idx] != '\n')
+			continue;
+
+		if (idx > cap)
+			return -EMSGSIZE;
+		memcpy(out, reader->pending, idx);
+		*out_len = idx;
+		memmove(reader->pending, reader->pending + idx + 1,
+			reader->len - idx - 1);
+		reader->len -= idx + 1;
+		return 0;
+	}
+	return -EAGAIN;
+}
+
+static int recv_line(axivc_channel_t *channel, struct line_reader *reader,
+	char *out, size_t cap, size_t *out_len)
+{
+	int ret;
+
+	for (;;)
+	{
+		ret = pop_line(reader, out, cap, out_len);
+		if (ret != -EAGAIN)
+			return ret;
+
+		char chunk[AXIVC_SLOT_PAYLOAD_SIZE];
+		size_t chunk_len = 0;
+
+		ret = axivc_recv(
+			channel, chunk, sizeof(chunk), &chunk_len,
+			AXIVC_DEMO_TIMEOUT_MS);
+		if (ret < 0)
+			return ret;
+		chunk_len = trim_trailing_nul(chunk, chunk_len);
+		if (chunk_len > sizeof(reader->pending) - reader->len)
+			return -EMSGSIZE;
+		memcpy(reader->pending + reader->len, chunk, chunk_len);
+		reader->len += chunk_len;
+	}
 }
 
 static axivc_channel_t *wait_for_zephyr_channel(void)
@@ -178,6 +240,7 @@ int main(void)
 {
 	int ret = 0;
 	axivc_channel_t *channel = wait_for_zephyr_channel();
+	struct line_reader reader = {};
 
 	log_ready();
 
@@ -186,9 +249,7 @@ int main(void)
 		char message[AXIVC_SLOT_PAYLOAD_SIZE];
 		size_t len = 0;
 
-		ret = axivc_recv(
-			channel, message, AXIVC_SLOT_PAYLOAD_SIZE, &len,
-			AXIVC_DEMO_TIMEOUT_MS);
+		ret = recv_line(channel, &reader, message, sizeof(message), &len);
 		if (ret < 0)
 		{
 			log_error_ret("AXIVC Starry recv failed", ret);
@@ -209,7 +270,8 @@ int main(void)
 			log_error_ret("AXIVC Starry send failed", ret);
 			goto out;
 		}
-		log_message("AXIVC Starry sent ", seq, reply, reply_len);
+		log_message("AXIVC Starry sent ", seq, reply,
+			trim_trailing_line_end(reply, reply_len));
 	}
 
 	log_line("AXIVC Starry peer pass\n");
