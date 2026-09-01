@@ -25,6 +25,10 @@ typedef struct axivc_options {
 axivc_channel_t *axivc_publish(uint64_t key, size_t channel_size);
 axivc_channel_t *axivc_subscribe(
 	uint64_t publisher_vm_id, uint64_t key, int timeout_ms);
+void *axivc_mmap(axivc_channel_t *channel, size_t length);
+void *axivc_shared_region(axivc_channel_t *channel, size_t *out_size);
+int axivc_cache_flush(axivc_channel_t *channel, const void *addr, size_t len);
+int axivc_cache_invalidate(axivc_channel_t *channel, const void *addr, size_t len);
 
 int axivc_send(
 	axivc_channel_t *channel, const void *buf, size_t len, int timeout_ms);

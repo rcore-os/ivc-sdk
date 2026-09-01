@@ -10,9 +10,11 @@ STARRY_REF="${STARRY_REF:-starryivc}"
 STARRY_SRC_DIR="${STARRY_SRC_DIR:-${ROOT_DIR}/.deps/tgoskits-starry}"
 STARRY_CONFIG="${STARRY_CONFIG:-os/StarryOS/configs/board/orangepi-5-plus.toml}"
 STARRY_TARGET="${STARRY_TARGET:-}"
+STARRY_LOG="${STARRY_LOG:-}"
 STARRY_IMAGE_OUT="${STARRY_IMAGE_OUT:-${ROOT_DIR}/dist/rootfs/guest/starry/orangepi-5-plus}"
 STARRY_RELEASE_DIR="${STARRY_RELEASE_DIR:-${ROOT_DIR}/dist/starry/orangepi-5-plus}"
 STARRY_ARGS=()
+STARRY_TEMP_CONFIG=""
 
 info()
 {
@@ -51,6 +53,7 @@ usage()
   --config <path>           Starry build config，绝对路径或相对 tgoskits。默认：${STARRY_CONFIG}
   --image-out <path>        输出镜像路径。默认：${STARRY_IMAGE_OUT}
   --release-dir <dir>       release staging 目录，空字符串表示不生成。默认：${STARRY_RELEASE_DIR}
+  STARRY_LOG=<level>        临时覆盖 Starry config 的 log 字段，不修改源码配置。
 
 其余参数会原样传给 cargo xtask starry build。
 EOF
@@ -142,6 +145,34 @@ resolve_config()
 	fi
 }
 
+config_for_build()
+{
+	local config_path="$1"
+	local rel_config
+
+	if [[ -z "${STARRY_LOG}" ]]; then
+		printf '%s\n' "${STARRY_CONFIG}"
+		return 0
+	fi
+
+	rel_config=".ivc-sdk-starry-$(basename -- "${config_path}")"
+	STARRY_TEMP_CONFIG="${STARRY_SRC_DIR}/${rel_config}"
+	awk -v level="${STARRY_LOG}" '
+		BEGIN { replaced = 0 }
+		/^[[:space:]]*log[[:space:]]*=/ {
+			print "log = \"" level "\"";
+			replaced = 1;
+			next;
+		}
+		{ print }
+		END {
+			if (!replaced)
+				print "log = \"" level "\"";
+		}
+	' "${config_path}" > "${STARRY_TEMP_CONFIG}"
+	printf '%s\n' "${rel_config}"
+}
+
 detect_build_target()
 {
 	local config_path="$1"
@@ -190,6 +221,7 @@ build_starry()
 	local target
 	local artifact_path
 	local build_cmd
+	local build_config
 
 	ensure_tgoskits_source
 	checkout_starry_ref
@@ -199,8 +231,9 @@ build_starry()
 
 	target=$(detect_build_target "${config_path}")
 	[[ -n "${target}" ]] || die "StarryOS build target not found in config: ${config_path}"
+	build_config=$(config_for_build "${config_path}")
 
-	build_cmd=(cargo xtask starry build -c "${STARRY_CONFIG}")
+	build_cmd=(cargo xtask starry build -c "${build_config}")
 	build_cmd+=("${STARRY_ARGS[@]}")
 	info "Building StarryOS image"
 	info "EXEC: ${build_cmd[*]}"
@@ -208,6 +241,9 @@ build_starry()
 		cd "${STARRY_SRC_DIR}"
 		"${build_cmd[@]}"
 	)
+	if [[ -n "${STARRY_TEMP_CONFIG}" ]]; then
+		rm -f -- "${STARRY_TEMP_CONFIG}"
+	fi
 
 	artifact_path="${STARRY_SRC_DIR}/target/${target}/release/starryos.bin"
 	[[ -f "${artifact_path}" ]] || die "StarryOS build artifact not found: ${artifact_path}"

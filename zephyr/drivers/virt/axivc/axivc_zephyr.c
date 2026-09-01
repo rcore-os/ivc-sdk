@@ -141,17 +141,23 @@ static int validate_region(
 
 static int ring_can_send(struct axivc_ring *ring)
 {
-	uint32_t tail = load_relaxed_u32(&ring->tail);
-	uint32_t head = load_acquire_u32(&ring->head);
+	uint32_t tail;
+	uint32_t head;
 
+	axivc_zephyr_platform_invalidate(ring, 64);
+	tail = load_relaxed_u32(&ring->tail);
+	head = load_acquire_u32(&ring->head);
 	return (uint32_t)(tail - head) < AXIVC_RING_CAPACITY;
 }
 
 static int ring_can_recv(struct axivc_ring *ring)
 {
-	uint32_t head = load_relaxed_u32(&ring->head);
-	uint32_t tail = load_acquire_u32(&ring->tail);
+	uint32_t head;
+	uint32_t tail;
 
+	axivc_zephyr_platform_invalidate(ring, 64);
+	head = load_relaxed_u32(&ring->head);
+	tail = load_acquire_u32(&ring->tail);
 	return head != tail;
 }
 
@@ -357,6 +363,40 @@ int axivc_notify(axivc_channel_t *channel)
 	if (!channel)
 		return errno_result(EINVAL);
 	return axivc_zephyr_platform_notify(&channel->transport);
+}
+
+void *axivc_shared_region(axivc_channel_t *channel, size_t *out_size)
+{
+	if (!channel || !channel->transport.region)
+	{
+		if (out_size)
+			*out_size = 0;
+		return NULL;
+	}
+	if (out_size)
+		*out_size = channel->transport.region_size;
+	return channel->transport.region;
+}
+
+void *axivc_mmap(axivc_channel_t *channel, size_t length)
+{
+	(void)channel;
+	(void)length;
+	return NULL;
+}
+
+int axivc_cache_flush(axivc_channel_t *channel, const void *addr, size_t len)
+{
+	(void)channel;
+	axivc_zephyr_platform_flush(addr, len);
+	return 0;
+}
+
+int axivc_cache_invalidate(axivc_channel_t *channel, const void *addr, size_t len)
+{
+	(void)channel;
+	axivc_zephyr_platform_invalidate(addr, len);
+	return 0;
 }
 
 int axivc_close(axivc_channel_t *channel)

@@ -35,9 +35,11 @@ ZEPHYR_BUILD_ROOT ?= $(BUILD_DIR)/zephyr
 ORANGEPI_ZEPHYR_BOARD ?= orangepi_5_plus_rk3588
 ORANGEPI_ZEPHYR_BUILD_ROOT ?= $(BUILD_DIR)/zephyr-orangepi
 STAGE_DRIVER 	?= 1
-STAGE_ZEPHYR_SAMPLES ?= publisher subscriber pingpong zephyr-starry
+STAGE_ZEPHYR_SAMPLES ?= publisher subscriber pingpong zephyr-starry zephyr-starry-benchmark
 STARRY_CONFIG 	?= os/StarryOS/configs/board/orangepi-5-plus.toml
 STARRY_IMAGE_OUT ?= $(STAGE_DIR)/guest/starry/orangepi-5-plus
+STARRY_LOG 	?=
+AXIVC_BENCH_ITERATIONS ?=
 
 # Source files and outputs
 LIB_SRC 		:= $(wildcard $(SRC_DIR)/*.c)
@@ -49,7 +51,8 @@ PKG_CONFIG_FILE := $(BUILD_DIR)/$(LIB_NAME).pc
 EXAMPLE_BIN 	:= $(BUILD_DIR)/examples/axivc-pub \
 				   $(BUILD_DIR)/examples/axivc-sub \
 				   $(BUILD_DIR)/examples/axivc-pingpong \
-				   $(BUILD_DIR)/examples/ivc-demo
+				   $(BUILD_DIR)/examples/ivc-demo \
+				   $(BUILD_DIR)/examples/ivc-starry-bench
 
 LAYOUT_TEST_SRC := $(TEST_SRC_DIR)/axivc_region_layout_test.c
 LAYOUT_TEST_BIN := $(BUILD_DIR)/tests/axivc_region_layout_test
@@ -75,8 +78,13 @@ STARRY_EXAMPLE_CXXFLAGS ?= $(EXAMPLE_CXXFLAGS) -no-pie
 HOSTCC 			?= cc
 HOSTCXX 		?= c++
 HOST_CFLAGS 	?= -I$(INCLUDE_DIR) -Wall -Wextra -std=c11
+ifneq ($(strip $(AXIVC_BENCH_ITERATIONS)),)
+BENCH_DEFINES 	:= -DAXIVC_BENCH_ITERATIONS=$(AXIVC_BENCH_ITERATIONS)
+endif
+STARRY_EXAMPLE_CXXFLAGS += $(BENCH_DEFINES)
+ZEPHYR_CXXFLAGS += $(BENCH_DEFINES)
 
-.PHONY: all lib ulib examples demo linux-app linux-artifacts artifacts image starry-orangepi zephyr-starry-artifacts stage-rootfs clean-linux clean-dist driver driver-clean zephyr-samples zephyr-publisher zephyr-subscriber zephyr-pingpong zephyr-starry install uninstall check check-uapi check-zephyr-glue output_dir clean rebuild
+.PHONY: all lib ulib examples demo linux-app linux-artifacts artifacts image starry-orangepi zephyr-starry-artifacts zephyr-starry-benchmark-artifacts stage-rootfs clean-linux clean-dist driver driver-clean zephyr-samples zephyr-publisher zephyr-subscriber zephyr-pingpong zephyr-starry zephyr-starry-benchmark install uninstall check check-uapi check-zephyr-glue output_dir clean rebuild
 all: lib examples
 
 lib ulib: output_dir $(LIB_STATIC) $(LIB_SHARED) $(PKG_CONFIG_FILE)
@@ -96,16 +104,26 @@ image:
 	@echo "zephyr image located at  $(DIST_DIR)/rootfs/zephyr/subscriber/zephyr.bin"
 	@echo "linux artifacts located at $(DIST_DIR)/rootfs/usr/bin/axivc-pub"
 starry-orangepi:
-	STARRY_CONFIG="$(STARRY_CONFIG)" STARRY_IMAGE_OUT="$(STARRY_IMAGE_OUT)" $(MAKEFILE_DIR)scripts/build-starry-orangepi-image.sh build
+	STARRY_CONFIG="$(STARRY_CONFIG)" STARRY_IMAGE_OUT="$(STARRY_IMAGE_OUT)" STARRY_LOG="$(STARRY_LOG)" $(MAKEFILE_DIR)scripts/build-starry-orangepi-image.sh build
 zephyr-starry-artifacts:
 	$(MAKE) all
 	$(MAKE) zephyr-starry ZEPHYR_BOARD="$(ORANGEPI_ZEPHYR_BOARD)" ZEPHYR_BUILD_ROOT="$(ORANGEPI_ZEPHYR_BUILD_ROOT)"
 	$(MAKE) stage-rootfs STAGE_DRIVER=0 STAGE_ZEPHYR_SAMPLES=zephyr-starry ZEPHYR_BUILD_ROOT="$(ORANGEPI_ZEPHYR_BUILD_ROOT)"
-	$(MAKE) starry-orangepi
+	$(MAKE) starry-orangepi STARRY_LOG=Error
 	@echo
 	@echo "zephyr-starry image located at $(DIST_DIR)/rootfs/guest/zephyr/zephyr-starry.bin"
 	@echo "starry image located at        $(DIST_DIR)/rootfs/guest/starry/orangepi-5-plus"
 	@echo "starry demo located at          $(DIST_DIR)/rootfs/usr/bin/ivc-demo"
+zephyr-starry-benchmark-artifacts:
+	$(MAKE) clean-linux
+	$(MAKE) all
+	$(MAKE) zephyr-starry-benchmark ZEPHYR_BOARD="$(ORANGEPI_ZEPHYR_BOARD)" ZEPHYR_BUILD_ROOT="$(ORANGEPI_ZEPHYR_BUILD_ROOT)"
+	$(MAKE) stage-rootfs STAGE_DRIVER=0 STAGE_ZEPHYR_SAMPLES=zephyr-starry-benchmark ZEPHYR_BUILD_ROOT="$(ORANGEPI_ZEPHYR_BUILD_ROOT)"
+	$(MAKE) starry-orangepi STARRY_LOG=Error
+	@echo
+	@echo "zephyr-starry benchmark image located at $(DIST_DIR)/rootfs/guest/zephyr/zephyr-starry-benchmark.bin"
+	@echo "starry image located at                  $(DIST_DIR)/rootfs/guest/starry/orangepi-5-plus"
+	@echo "starry benchmark located at              $(DIST_DIR)/rootfs/usr/bin/ivc-starry-bench"
 
 stage-rootfs:
 	ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" STAGE_DRIVER="$(STAGE_DRIVER)" STAGE_ZEPHYR_SAMPLES="$(STAGE_ZEPHYR_SAMPLES)" $(MAKEFILE_DIR)scripts/stage-rootfs.sh
@@ -131,6 +149,8 @@ zephyr-pingpong:
 	ZEPHYR_BOARD="$(ZEPHYR_BOARD)" ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh pingpong
 zephyr-starry:
 	ZEPHYR_BOARD="$(ZEPHYR_BOARD)" ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh zephyr-starry
+zephyr-starry-benchmark:
+	AXIVC_BENCH_ITERATIONS="$(AXIVC_BENCH_ITERATIONS)" ZEPHYR_BOARD="$(ZEPHYR_BOARD)" ZEPHYR_BUILD_ROOT="$(ZEPHYR_BUILD_ROOT)" $(MAKEFILE_DIR)scripts/build-zephyr-sample.sh zephyr-starry-benchmark
 install: lib
 	$(INSTALL) -d $(DESTDIR)$(LIBDIR)
 	$(INSTALL) -d $(DESTDIR)$(INCLUDEDIR)
@@ -156,6 +176,7 @@ check-zephyr-glue:
 	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/subscriber/src/main.cpp
 	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/pingpong/src/main.cpp
 	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/zephyr-starry/src/main.cpp
+	$(HOSTCXX) $(ZEPHYR_CXXFLAGS) -fsyntax-only zephyr/samples/axivc/zephyr-starry-benchmark/src/main.cpp
 
 $(LIB_STATIC): $(LIB_OBJ)
 	$(CAR) rcs $@ $^
@@ -186,6 +207,9 @@ $(BUILD_DIR)/examples/axivc-pingpong: $(EXAMPLE_SRC_DIR)/pingpong.cpp $(LIB_STAT
 	$(CXXCOMP) $(EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
 $(BUILD_DIR)/examples/ivc-demo: $(EXAMPLE_SRC_DIR)/ivc_demo.cpp $(LIB_STATIC)
+	$(CXXCOMP) $(STARRY_EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
+
+$(BUILD_DIR)/examples/ivc-starry-bench: $(EXAMPLE_SRC_DIR)/starry_benchmark.cpp $(LIB_STATIC)
 	$(CXXCOMP) $(STARRY_EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
 $(LAYOUT_TEST_BIN): $(LAYOUT_TEST_SRC)

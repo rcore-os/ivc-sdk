@@ -1,0 +1,6 @@
+sample:
+  name: AXIVC Zephyr Starry benchmark
+tests:
+  sample.axivc.zephyr_starry_benchmark:
+    tags: axivc
+    platform_allow: qemu_cortex_a53

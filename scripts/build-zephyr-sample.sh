@@ -284,7 +284,7 @@ usage()
 {
 	cat <<EOF
 Usage:
-  scripts/build-zephyr-sample.sh [publisher|subscriber|pingpong|zephyr-starry|all]
+  scripts/build-zephyr-sample.sh [publisher|subscriber|pingpong|zephyr-starry|zephyr-starry-benchmark|all]
 
 Environment:
   ZEPHYR_BASE             Local Zephyr path. Default: ${ROOT_DIR}/.deps/zephyr
@@ -309,7 +309,7 @@ main()
 			usage
 			return 0
 			;;
-		publisher|subscriber|pingpong|zephyr-starry|all)
+		publisher|subscriber|pingpong|zephyr-starry|zephyr-starry-benchmark|all)
 			;;
 		*)
 			die "Unknown target: ${target}"
@@ -325,6 +325,7 @@ main()
 		build_sample subscriber
 		build_sample pingpong
 		build_sample zephyr-starry
+		build_sample zephyr-starry-benchmark
 	else
 		build_sample "${target}"
 	fi

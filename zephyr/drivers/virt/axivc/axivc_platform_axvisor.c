@@ -70,7 +70,7 @@ static void *map_shared_region(uintptr_t shm_base, size_t shm_size)
 		return NULL;
 
 	k_mem_map_phys_bare(
-		&virt, shm_base, shm_size, K_MEM_PERM_RW | K_MEM_ARM_NORMAL_NC);
+		&virt, shm_base, shm_size, K_MEM_PERM_RW | K_MEM_CACHE_WB);
 	return virt;
 }
 

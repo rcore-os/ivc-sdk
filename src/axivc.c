@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -201,6 +202,52 @@ int axivc_notify(axivc_channel_t *channel)
 	if (!channel || channel->channel_fd < 0)
 		return axivc_errno_result(EINVAL);
 	return 0;
+}
+
+void *axivc_mmap(axivc_channel_t *channel, size_t length)
+{
+	if (!channel || channel->channel_fd < 0 || length == 0)
+	{
+		errno = EINVAL;
+		return MAP_FAILED;
+	}
+	return mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED,
+		    channel->channel_fd, 0);
+}
+
+void *axivc_shared_region(axivc_channel_t *channel, size_t *out_size)
+{
+	(void)channel;
+	if (out_size)
+		*out_size = 0;
+	errno = ENOSYS;
+	return NULL;
+}
+
+static int axivc_cache_op(
+	axivc_channel_t *channel, unsigned long request, const void *addr, size_t len)
+{
+	ivc_cache_op_arg_t arg;
+
+	if (!channel || channel->channel_fd < 0 || !addr)
+		return axivc_errno_result(EINVAL);
+	if (len == 0)
+		return 0;
+	arg.addr = (uint64_t)(uintptr_t)addr;
+	arg.size = len;
+	if (ioctl(channel->channel_fd, request, &arg) < 0)
+		return -errno;
+	return 0;
+}
+
+int axivc_cache_flush(axivc_channel_t *channel, const void *addr, size_t len)
+{
+	return axivc_cache_op(channel, IVC_CACHE_FLUSH, addr, len);
+}
+
+int axivc_cache_invalidate(axivc_channel_t *channel, const void *addr, size_t len)
+{
+	return axivc_cache_op(channel, IVC_CACHE_INVALIDATE, addr, len);
 }
 
 int axivc_close(axivc_channel_t *channel)

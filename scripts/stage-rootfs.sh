@@ -10,7 +10,7 @@ DIST_DIR="${DIST_DIR:-${ROOT_DIR}/dist}"
 STAGE_DIR="${STAGE_DIR:-${DIST_DIR}/rootfs}"
 ZEPHYR_BUILD_ROOT="${ZEPHYR_BUILD_ROOT:-${BUILD_DIR}/zephyr}"
 STAGE_DRIVER="${STAGE_DRIVER:-1}"
-STAGE_ZEPHYR_SAMPLES="${STAGE_ZEPHYR_SAMPLES:-publisher subscriber pingpong}"
+STAGE_ZEPHYR_SAMPLES="${STAGE_ZEPHYR_SAMPLES:-publisher subscriber pingpong zephyr-starry zephyr-starry-benchmark}"
 STAGE_ELF_ARCH="${STAGE_ELF_ARCH:-ARM aarch64}"
 STAGE_SKIP_ARCH_CHECK="${STAGE_SKIP_ARCH_CHECK:-0}"
 
@@ -86,6 +86,10 @@ stage_linux_user()
 	install -D -m 0755 \
 		"${BUILD_DIR}/examples/ivc-demo" \
 		"${STAGE_DIR}/usr/bin/ivc-demo"
+	check_elf_arch "${BUILD_DIR}/examples/ivc-starry-bench"
+	install -D -m 0755 \
+		"${BUILD_DIR}/examples/ivc-starry-bench" \
+		"${STAGE_DIR}/usr/bin/ivc-starry-bench"
 
 	check_elf_arch "${BUILD_DIR}/libaxivc.so"
 	install -D -m 0755 "${BUILD_DIR}/libaxivc.so" "${STAGE_DIR}/usr/lib/libaxivc.so"
@@ -128,12 +132,14 @@ Linux commands:
   axivc-sub
   axivc-pingpong
   ivc-demo
+  ivc-starry-bench
 
 Zephyr images are staged under:
   /zephyr/publisher
   /zephyr/subscriber
   /zephyr/pingpong
   /zephyr/zephyr-starry
+  /zephyr/zephyr-starry-benchmark
 
 AxVisor guest payload paths are staged under:
   /guest/zephyr/<sample>.bin
