@@ -252,16 +252,10 @@ static void log_result(
 	char line[256];
 	size_t len = 0;
 	uint64_t send_bw = stats->value;
-	uint64_t copy_bw = stats->offset;
-	uint64_t flush_bw = stats->reserved;
 	uint64_t recv_bw = recv_bandwidth_x100_sum / AXIVC_BENCH_ITERATIONS;
 
 	append_str(line, sizeof(line), &len, "[test_output] average sendBandwidth = ");
 	append_fixed_2(line, sizeof(line), &len, send_bw);
-	append_str(line, sizeof(line), &len, " MB/s, average copyBandwidth = ");
-	append_fixed_2(line, sizeof(line), &len, copy_bw);
-	append_str(line, sizeof(line), &len, " MB/s, average flushBandwidth = ");
-	append_fixed_2(line, sizeof(line), &len, flush_bw);
 	append_str(line, sizeof(line), &len, " MB/s, average receiveBandwidth = ");
 	append_fixed_2(line, sizeof(line), &len, recv_bw);
 	append_str(line, sizeof(line), &len, " MB/s, testTime = ");

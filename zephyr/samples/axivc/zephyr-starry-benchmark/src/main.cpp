@@ -198,14 +198,7 @@ int main(void)
 			copy_bandwidth_x100_sum / AXIVC_BENCH_ITERATIONS;
 		uint64_t average_flush_bandwidth_x100 =
 			flush_bandwidth_x100_sum / AXIVC_BENCH_ITERATIONS;
-		printk(
-			"ivc bench publish case=%u datasize=%u testTime=%u bytes=%llu "
-			"throughput_mb_x100=%llu copy_mb_x100=%llu flush_mb_x100=%llu\n",
-			case_index, size, AXIVC_BENCH_ITERATIONS,
-			(unsigned long long)size * AXIVC_BENCH_ITERATIONS,
-			(unsigned long long)average_bandwidth_x100,
-			(unsigned long long)average_copy_bandwidth_x100,
-			(unsigned long long)average_flush_bandwidth_x100);
+		printk("ivc bench publish case=%u datasize=%u\n", case_index, size);
 		ret = send_stats(
 			channel, case_index, size, average_bandwidth_x100,
 			average_copy_bandwidth_x100, average_flush_bandwidth_x100);

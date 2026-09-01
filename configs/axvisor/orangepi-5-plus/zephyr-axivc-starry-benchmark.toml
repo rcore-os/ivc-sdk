@@ -6,7 +6,7 @@ cpu_num = 1
 phys_cpu_ids = [0x100]
 
 [kernel]
-entry_point = 0x5000_100c
+entry_point = 0x5000_91ec
 image_location = "fs"
 kernel_load_addr = 0x5000_0000
 kernel_path = "/guest/zephyr/zephyr-starry-benchmark.bin"

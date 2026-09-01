@@ -75,6 +75,7 @@ EXAMPLE_CXXFLAGS ?= $(CFLAGS) -Wall -Wextra -Os -s -Wl,--gc-sections -static \
 				   -fno-exceptions -fno-rtti
 STARRY_EXAMPLE_CFLAGS ?= $(EXAMPLE_CFLAGS) -no-pie
 STARRY_EXAMPLE_CXXFLAGS ?= $(EXAMPLE_CXXFLAGS) -no-pie
+STARRY_BENCH_CXXFLAGS ?= $(STARRY_EXAMPLE_CXXFLAGS) -O2
 HOSTCC 			?= cc
 HOSTCXX 		?= c++
 HOST_CFLAGS 	?= -I$(INCLUDE_DIR) -Wall -Wextra -std=c11
@@ -210,7 +211,7 @@ $(BUILD_DIR)/examples/ivc-demo: $(EXAMPLE_SRC_DIR)/ivc_demo.cpp $(LIB_STATIC)
 	$(CXXCOMP) $(STARRY_EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
 $(BUILD_DIR)/examples/ivc-starry-bench: $(EXAMPLE_SRC_DIR)/starry_benchmark.cpp $(LIB_STATIC)
-	$(CXXCOMP) $(STARRY_EXAMPLE_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
+	$(CXXCOMP) $(STARRY_BENCH_CXXFLAGS) -o $@ $< -L$(BUILD_DIR) -l$(LIB_NAME)
 
 $(LAYOUT_TEST_BIN): $(LAYOUT_TEST_SRC)
 	@mkdir -p $(BUILD_DIR)/tests
