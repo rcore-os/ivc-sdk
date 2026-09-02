@@ -179,10 +179,19 @@ static void axivc_region_init(
 	struct axivc_region *region = base;
 	struct axivc_region_header *header = &region->header;
 	u32 region_size = min_t(size_t, shm_region_size, U32_MAX);
+	u64 host_publisher_id;
+	u64 host_key;
+
+	axivc_cache_invalidate(
+		region, sizeof(region->publisher_id) + sizeof(region->key));
+	host_publisher_id = READ_ONCE(region->publisher_id);
+	host_key = READ_ONCE(region->key);
 
 	memset(region, 0, sizeof(*region));
-	WRITE_ONCE(region->publisher_id, publisher_id);
-	WRITE_ONCE(region->key, channel_key);
+	WRITE_ONCE(
+		region->publisher_id,
+		publisher_id != 0 ? publisher_id : host_publisher_id);
+	WRITE_ONCE(region->key, host_key != 0 ? host_key : channel_key);
 	WRITE_ONCE(header->header_size, sizeof(struct axivc_region_header));
 	WRITE_ONCE(header->region_size, region_size);
 	WRITE_ONCE(header->features, AXIVC_REGION_FEATURE_SPSC_FIXED_SLOTS);

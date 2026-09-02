@@ -350,7 +350,10 @@ int axivc_recv(
 	{
 		ret = ring_recv(channel, buf, cap, out_len);
 		if (ret == 0)
+		{
+			axivc_notify(channel);
 			return 0;
+		}
 		if (ret != -EAGAIN)
 			return ret;
 		axivc_zephyr_platform_wait(&channel->transport, timeout_ms);

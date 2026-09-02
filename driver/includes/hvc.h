@@ -9,6 +9,8 @@ enum hvc_fid
 	HIVCNotify = 7,
 };
 
+#define AXIVC_NOTIFY_PEER (~0ULL)
+
 u64 hvc_call(
 	u64 hvc_mode, u64 arg0, u64 arg1, u64 arg2, u64 arg3, u64 arg4,
 	u64 arg5) noinline;

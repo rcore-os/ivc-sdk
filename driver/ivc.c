@@ -27,6 +27,7 @@ struct axivc_publisher_vdev
 	char name[64];
 	int id;
 	bool active;
+	uint64_t publisher_id;
 	uint64_t key;
 	uint64_t shm_base;
 	uint64_t shm_size;
@@ -279,6 +280,7 @@ int ivc_publish_channel(
 	vdev->misc.name = vdev->name;
 	vdev->misc.fops = &axivc_publisher_fops;
 	vdev->id = id;
+	vdev->publisher_id = 0;
 	vdev->key = channel_key;
 	vdev->shm_base = shm_base;
 	vdev->shm_size = shm_size;
@@ -287,6 +289,16 @@ int ivc_publish_channel(
 
 	// Init ring buffer in shared memory region from publisher side.
 	shm_ring_init(mapped_shm_base, shm_size, channel_key);
+	vdev->publisher_id =
+		READ_ONCE(((struct axivc_region *)mapped_shm_base)->publisher_id);
+	if (!vdev->publisher_id)
+	{
+		kfree(vdev);
+		memunmap(mapped_shm_base);
+		mutex_unlock(&pub_vdev_lock);
+		hvc_unpublish_channel(channel_key);
+		return -EPROTO;
+	}
 
 	ret = misc_register(&vdev->misc);
 	if (ret)
@@ -626,9 +638,19 @@ static ssize_t axivc_publisher_read(
 			"code: %zd\n",
 			vdev->name, ret);
 	else if (ret > 0)
+	{
+		u64 notify_ret =
+			hvc_notify_channel(vdev->publisher_id, vdev->key, AXIVC_NOTIFY_PEER);
+
+		if (notify_ret)
+			WARNING(
+				"axvisor: Failed to notify IVC peer after publisher "
+				"read seq %llu, error code: %llu\n",
+				sequence, notify_ret);
 		INFO(
 			"axvisor: Publisher device %s read %zd bytes seq=%llu kind=%u\n",
 			vdev->name, ret, sequence, kind);
+	}
 	return ret;
 }
 
@@ -681,6 +703,18 @@ static ssize_t axivc_publisher_write(
 	INFO(
 		"axvisor: Written %zd bytes to IVCChannel key [%llx]\n", ret,
 		vdev->key);
+
+	if (ret > 0)
+	{
+		u64 notify_ret =
+			hvc_notify_channel(vdev->publisher_id, vdev->key, AXIVC_NOTIFY_PEER);
+
+		if (notify_ret)
+			WARNING(
+				"axvisor: Failed to notify IVC peer after publisher "
+				"write, error code: %llu\n",
+				notify_ret);
+	}
 
 	return ret;
 }

@@ -10,6 +10,8 @@
 #include <zephyr/kernel/mm.h>
 #include <zephyr/sys/util.h>
 
+#include <uapi/axivc_region.h>
+
 enum axivc_hvc_fid
 {
 	AXIVC_HVC_PUBLISH_CHANNEL = 3,
@@ -18,6 +20,8 @@ enum axivc_hvc_fid
 	AXIVC_HVC_UNSUBSCRIBE_CHANNEL = 6,
 	AXIVC_HVC_NOTIFY = 7,
 };
+
+#define AXIVC_NOTIFY_PEER UINT64_MAX
 
 struct axivc_hvc_output
 {
@@ -85,15 +89,29 @@ static int finish_open(
 	uint64_t publisher_id, uint64_t key, uintptr_t shm_base, size_t shm_size)
 {
 	void *region = map_shared_region(shm_base, shm_size);
+	uint64_t resolved_publisher_id = publisher_id;
 
 	if (!region)
 		return -ENOMEM;
+	if (role == AXIVC_ZEPHYR_ROLE_PUBLISHER)
+	{
+		struct axivc_region *ivc_region = region;
+
+		axivc_zephyr_platform_invalidate(
+			&ivc_region->publisher_id, sizeof(ivc_region->publisher_id));
+		resolved_publisher_id = ivc_region->publisher_id;
+		if (!resolved_publisher_id)
+		{
+			unmap_shared_region(region, shm_size);
+			return -EPROTO;
+		}
+	}
 
 	memset(out, 0, sizeof(*out));
 	out->role = role;
 	out->region = region;
 	out->region_size = shm_size;
-	out->publisher_id = publisher_id;
+	out->publisher_id = resolved_publisher_id;
 	out->key = key;
 	return 0;
 }
@@ -183,6 +201,8 @@ int axivc_zephyr_platform_notify(struct axivc_zephyr_transport *transport)
 
 	if (transport->role == AXIVC_ZEPHYR_ROLE_SUBSCRIBER)
 		target_vm_id = transport->publisher_id;
+	else if (transport->role == AXIVC_ZEPHYR_ROLE_PUBLISHER)
+		target_vm_id = AXIVC_NOTIFY_PEER;
 	else
 		return 0;
 
